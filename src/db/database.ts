@@ -18,7 +18,7 @@ import type {
   TransactionRecord,
 } from './types';
 
-export const CURRENT_DB_SCHEMA_VERSION = APP_CONFIG.dbSchemaVersion;
+export const CURRENT_DB_SCHEMA_VERSION: number = APP_CONFIG.dbSchemaVersion;
 
 export class FinoraDatabase extends Dexie {
   accounts!: Table<AccountRecord, string>;
@@ -31,7 +31,7 @@ export class FinoraDatabase extends Dexie {
   recurringTransactions!: Table<RecurringTransactionRecord, string>;
   appSettings!: Table<AppSettingsRecord, string>;
 
-  constructor(name = APP_CONFIG.dbName) {
+  constructor(name: string = APP_CONFIG.dbName) {
     super(name);
 
     this.version(1).stores({
