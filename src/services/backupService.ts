@@ -1,7 +1,12 @@
 import { format } from 'date-fns';
 import { CURRENT_DB_SCHEMA_VERSION, db, type FinoraDatabase } from '@/db/database';
+import { migrateBackupPayloadV1ToV2 } from '@/db/migration';
 import { buildDefaultAppSettings } from '@/db/seed';
-import type { BackupEnvelopeV1, BackupPayloadV1, BudgetRecord } from '@/db/types';
+import type {
+  BackupEnvelopeV2,
+  BackupPayloadV2,
+  BudgetRecord,
+} from '@/db/types';
 import {
   canonicalStringify,
   computeSha256Hex,
@@ -9,15 +14,21 @@ import {
   objectHasDangerousKeys,
 } from '@/domain/canonicalJson';
 import { MAX_BACKUP_FILE_BYTES } from '@/domain/constants';
-import { BackupEnvelopeV1Schema } from '@/schemas/backupSchema';
+import {
+  BackupEnvelopeV1Schema,
+  BackupEnvelopeV2Schema,
+} from '@/schemas/backupSchema';
 import { err, mapDexieError, mapZodError, ok, type ServiceResult } from './errors';
 
 export interface BackupPreview {
-  envelope: BackupEnvelopeV1;
+  envelope: BackupEnvelopeV2;
   exportedAt: string;
   backupFormatVersion: number;
   dbSchemaVersion: number;
+  migratedFromV1: boolean;
   counts: {
+    accounts: number;
+    accountTransfers: number;
     transactions: number;
     categories: number;
     budgets: number;
@@ -28,6 +39,7 @@ export interface BackupPreview {
   };
   transactionDateRange: { minDate: string | null; maxDate: string | null };
   existingLocalCounts: {
+    accounts: number;
     transactions: number;
     categories: number;
     budgets: number;
@@ -50,6 +62,8 @@ export type RestoreMode =
 export interface RestoreSummary {
   mode: 'replace' | 'merge';
   insertedOrUpdatedCounts: {
+    accounts: number;
+    accountTransfers: number;
     transactions: number;
     categories: number;
     budgets: number;
@@ -67,7 +81,7 @@ export async function exportBackupJson(
     filename: string;
     jsonText: string;
     blob: Blob;
-    envelope: BackupEnvelopeV1;
+    envelope: BackupEnvelopeV2;
   }>
 > {
   try {
@@ -76,6 +90,8 @@ export async function exportBackupJson(
     const payload = await database.transaction(
       'rw',
       [
+        database.accounts,
+        database.accountTransfers,
         database.transactions,
         database.categories,
         database.budgets,
@@ -84,8 +100,10 @@ export async function exportBackupJson(
         database.recurringTransactions,
         database.appSettings,
       ],
-      async (): Promise<BackupPayloadV1> => {
+      async (): Promise<BackupPayloadV2> => {
         const [
+          accounts,
+          accountTransfers,
           transactions,
           categories,
           budgets,
@@ -94,6 +112,8 @@ export async function exportBackupJson(
           recurringTransactions,
           currentSettings,
         ] = await Promise.all([
+          database.accounts.toArray(),
+          database.accountTransfers.toArray(),
           database.transactions.toArray(),
           database.categories.toArray(),
           database.budgets.toArray(),
@@ -105,12 +125,15 @@ export async function exportBackupJson(
 
         const updatedSettings = {
           ...(currentSettings ?? buildDefaultAppSettings(exportedAt)),
+          schemaMetaVersion: CURRENT_DB_SCHEMA_VERSION,
           lastBackupAt: exportedAt,
           updatedAt: exportedAt,
         };
         await database.appSettings.put(updatedSettings);
 
         return {
+          accounts,
+          accountTransfers,
           transactions,
           categories,
           budgets,
@@ -125,9 +148,9 @@ export async function exportBackupJson(
     const canonicalPayload = canonicalStringify(payload);
     const sha256 = await computeSha256Hex(canonicalPayload);
 
-    const envelope: BackupEnvelopeV1 = {
+    const envelope: BackupEnvelopeV2 = {
       appName: 'Finora',
-      backupFormatVersion: 1,
+      backupFormatVersion: 2,
       dbSchemaVersion: CURRENT_DB_SCHEMA_VERSION,
       exportedAt,
       checksum: {
@@ -154,7 +177,7 @@ export async function exportBackupJson(
 }
 
 /**
- * Menjalankan 5 gerbang validasi impor backup tanpa memodifikasi database (BACKUP_RESTORE.md).
+ * Menjalankan 5 gerbang validasi impor backup (v1 maupun v2) tanpa memodifikasi database.
  */
 export async function inspectBackupContent(
   rawText: string,
@@ -194,7 +217,7 @@ export async function inspectBackupContent(
     );
   }
 
-  // Gate 3: Envelope & Version check (prior to full payload deep validation)
+  // Gate 3: Envelope & Version check
   if (typeof parsedRaw !== 'object' || parsedRaw === null) {
     return err('VALIDATION_ERROR', 'Struktur root JSON harus berupa objek.');
   }
@@ -202,48 +225,125 @@ export async function inspectBackupContent(
   if (obj.appName !== 'Finora') {
     return err('VALIDATION_ERROR', 'Berkas ini bukan cadangan resmi aplikasi Finora.');
   }
-  if (obj.backupFormatVersion !== 1 || Number(obj.dbSchemaVersion) > CURRENT_DB_SCHEMA_VERSION) {
+
+  const formatVersion = obj.backupFormatVersion;
+  const schemaVersion = Number(obj.dbSchemaVersion);
+
+  if (
+    (formatVersion !== 1 && formatVersion !== 2) ||
+    !Number.isFinite(schemaVersion) ||
+    schemaVersion > CURRENT_DB_SCHEMA_VERSION
+  ) {
     return err(
       'UNSUPPORTED_VERSION',
       'Versi format atau skema backup berasal dari versi aplikasi yang lebih baru dan tidak didukung.'
     );
   }
 
-  // Gate 5 (schema check) & Gate 4 (SHA-256 integrity)
-  const parsedEnvelope = BackupEnvelopeV1Schema.safeParse(parsedRaw);
-  if (!parsedEnvelope.success) {
-    return mapZodError(parsedEnvelope.error);
-  }
+  let normalizedEnvelope: BackupEnvelopeV2;
+  let migratedFromV1 = false;
+  let originalFormatVersion = 2;
+  let originalSchemaVersion = CURRENT_DB_SCHEMA_VERSION;
 
-  const envelope = parsedEnvelope.data;
-  try {
-    const recalculated = await computeSha256Hex(canonicalStringify(envelope.payload));
-    if (recalculated !== envelope.checksum.value) {
+  if (formatVersion === 1) {
+    if (schemaVersion > 1) {
       return err(
-        'CHECKSUM_MISMATCH',
-        'Checksum SHA-256 tidak cocok. Berkas backup kemungkinan rusak, terpotong, atau telah dimodifikasi.'
+        'UNSUPPORTED_VERSION',
+        'Versi skema backup v1 tidak valid.'
       );
     }
-  } catch {
-    return err(
-      'INTEGRITY_ERROR',
-      'Gagal memverifikasi checksum SHA-256 (pastikan diakses lewat HTTPS atau localhost).'
-    );
+
+    const parsedV1 = BackupEnvelopeV1Schema.safeParse(parsedRaw);
+    if (!parsedV1.success) {
+      return mapZodError(parsedV1.error);
+    }
+
+    const v1Envelope = parsedV1.data;
+    try {
+      const recalculated = await computeSha256Hex(canonicalStringify(v1Envelope.payload));
+      if (recalculated !== v1Envelope.checksum.value) {
+        return err(
+          'CHECKSUM_MISMATCH',
+          'Checksum SHA-256 tidak cocok. Berkas backup kemungkinan rusak, terpotong, atau telah dimodifikasi.'
+        );
+      }
+    } catch {
+      return err(
+        'INTEGRITY_ERROR',
+        'Gagal memverifikasi checksum SHA-256 (pastikan diakses lewat HTTPS atau localhost).'
+      );
+    }
+
+    const migratedPayload = migrateBackupPayloadV1ToV2(v1Envelope.payload);
+    const validatedMigrated = BackupEnvelopeV2Schema.safeParse({
+      appName: 'Finora',
+      backupFormatVersion: 2,
+      dbSchemaVersion: CURRENT_DB_SCHEMA_VERSION,
+      exportedAt: v1Envelope.exportedAt,
+      checksum: v1Envelope.checksum,
+      payload: migratedPayload,
+    });
+
+    if (!validatedMigrated.success) {
+      return mapZodError(validatedMigrated.error);
+    }
+
+    normalizedEnvelope = validatedMigrated.data;
+    migratedFromV1 = true;
+    originalFormatVersion = 1;
+    originalSchemaVersion = v1Envelope.dbSchemaVersion;
+  } else {
+    const parsedV2 = BackupEnvelopeV2Schema.safeParse(parsedRaw);
+    if (!parsedV2.success) {
+      return mapZodError(parsedV2.error);
+    }
+
+    const v2Envelope = parsedV2.data;
+    try {
+      const recalculated = await computeSha256Hex(canonicalStringify(v2Envelope.payload));
+      if (recalculated !== v2Envelope.checksum.value) {
+        return err(
+          'CHECKSUM_MISMATCH',
+          'Checksum SHA-256 tidak cocok. Berkas backup kemungkinan rusak, terpotong, atau telah dimodifikasi.'
+        );
+      }
+    } catch {
+      return err(
+        'INTEGRITY_ERROR',
+        'Gagal memverifikasi checksum SHA-256 (pastikan diakses lewat HTTPS atau localhost).'
+      );
+    }
+
+    normalizedEnvelope = v2Envelope;
+    originalFormatVersion = v2Envelope.backupFormatVersion;
+    originalSchemaVersion = v2Envelope.dbSchemaVersion;
   }
 
   // Build Restore Preview impact summary
   try {
-    const [localTxs, localCats, localBudgets, localGoals, localContribs, localRecurrings] =
-      await Promise.all([
-        database.transactions.toArray(),
-        database.categories.toArray(),
-        database.budgets.toArray(),
-        database.financialGoals.toArray(),
-        database.goalContributions.toArray(),
-        database.recurringTransactions.toArray(),
-      ]);
+    const [
+      localAccounts,
+      localTransfers,
+      localTxs,
+      localCats,
+      localBudgets,
+      localGoals,
+      localContribs,
+      localRecurrings,
+    ] = await Promise.all([
+      database.accounts.toArray(),
+      database.accountTransfers.toArray(),
+      database.transactions.toArray(),
+      database.categories.toArray(),
+      database.budgets.toArray(),
+      database.financialGoals.toArray(),
+      database.goalContributions.toArray(),
+      database.recurringTransactions.toArray(),
+    ]);
 
     const localIds = new Set<string>([
+      ...localAccounts.map((x) => x.id),
+      ...localTransfers.map((x) => x.id),
       ...localTxs.map((x) => x.id),
       ...localCats.map((x) => x.id),
       ...localBudgets.map((x) => x.id),
@@ -254,12 +354,14 @@ export async function inspectBackupContent(
 
     let duplicateIdsCount = 0;
     const incomingAllIds = [
-      ...envelope.payload.transactions.map((x) => x.id),
-      ...envelope.payload.categories.map((x) => x.id),
-      ...envelope.payload.budgets.map((x) => x.id),
-      ...envelope.payload.financialGoals.map((x) => x.id),
-      ...envelope.payload.goalContributions.map((x) => x.id),
-      ...envelope.payload.recurringTransactions.map((x) => x.id),
+      ...normalizedEnvelope.payload.accounts.map((x) => x.id),
+      ...normalizedEnvelope.payload.accountTransfers.map((x) => x.id),
+      ...normalizedEnvelope.payload.transactions.map((x) => x.id),
+      ...normalizedEnvelope.payload.categories.map((x) => x.id),
+      ...normalizedEnvelope.payload.budgets.map((x) => x.id),
+      ...normalizedEnvelope.payload.financialGoals.map((x) => x.id),
+      ...normalizedEnvelope.payload.goalContributions.map((x) => x.id),
+      ...normalizedEnvelope.payload.recurringTransactions.map((x) => x.id),
     ];
     for (const id of incomingAllIds) {
       if (localIds.has(id)) duplicateIdsCount += 1;
@@ -269,7 +371,7 @@ export async function inspectBackupContent(
       localBudgets.map((b) => [`${b.categoryId}::${b.month}`, b.id])
     );
     let budgetBusinessKeyConflicts = 0;
-    for (const b of envelope.payload.budgets) {
+    for (const b of normalizedEnvelope.payload.budgets) {
       const existingId = localBudgetKeyToId.get(`${b.categoryId}::${b.month}`);
       if (existingId && existingId !== b.id) {
         budgetBusinessKeyConflicts += 1;
@@ -278,27 +380,31 @@ export async function inspectBackupContent(
 
     let minDate: string | null = null;
     let maxDate: string | null = null;
-    for (const tx of envelope.payload.transactions) {
+    for (const tx of normalizedEnvelope.payload.transactions) {
       if (!minDate || tx.date < minDate) minDate = tx.date;
       if (!maxDate || tx.date > maxDate) maxDate = tx.date;
     }
 
     return ok({
-      envelope,
-      exportedAt: envelope.exportedAt,
-      backupFormatVersion: envelope.backupFormatVersion,
-      dbSchemaVersion: envelope.dbSchemaVersion,
+      envelope: normalizedEnvelope,
+      exportedAt: normalizedEnvelope.exportedAt,
+      backupFormatVersion: originalFormatVersion,
+      dbSchemaVersion: originalSchemaVersion,
+      migratedFromV1,
       counts: {
-        transactions: envelope.payload.transactions.length,
-        categories: envelope.payload.categories.length,
-        budgets: envelope.payload.budgets.length,
-        financialGoals: envelope.payload.financialGoals.length,
-        goalContributions: envelope.payload.goalContributions.length,
-        recurringTransactions: envelope.payload.recurringTransactions.length,
-        appSettings: envelope.payload.appSettings.length,
+        accounts: normalizedEnvelope.payload.accounts.length,
+        accountTransfers: normalizedEnvelope.payload.accountTransfers.length,
+        transactions: normalizedEnvelope.payload.transactions.length,
+        categories: normalizedEnvelope.payload.categories.length,
+        budgets: normalizedEnvelope.payload.budgets.length,
+        financialGoals: normalizedEnvelope.payload.financialGoals.length,
+        goalContributions: normalizedEnvelope.payload.goalContributions.length,
+        recurringTransactions: normalizedEnvelope.payload.recurringTransactions.length,
+        appSettings: normalizedEnvelope.payload.appSettings.length,
       },
       transactionDateRange: { minDate, maxDate },
       existingLocalCounts: {
+        accounts: localAccounts.length,
         transactions: localTxs.length,
         categories: localCats.length,
         budgets: localBudgets.length,
@@ -329,10 +435,10 @@ export async function inspectBackupFile(
 }
 
 /**
- * Menjalankan pemulihan atomik Replace All atau Merge pada seluruh 7 tabel FinoraDB.
+ * Menjalankan pemulihan atomik Replace All atau Merge pada seluruh 9 tabel FinoraDB v2.
  */
 export async function applyRestore(
-  envelope: BackupEnvelopeV1,
+  envelope: BackupEnvelopeV2,
   options: RestoreMode,
   database: FinoraDatabase = db
 ): Promise<ServiceResult<RestoreSummary>> {
@@ -348,6 +454,8 @@ export async function applyRestore(
     const summary = await database.transaction(
       'rw',
       [
+        database.accounts,
+        database.accountTransfers,
         database.transactions,
         database.categories,
         database.budgets,
@@ -361,6 +469,8 @@ export async function applyRestore(
 
         if (options.mode === 'replace') {
           await Promise.all([
+            database.accounts.clear(),
+            database.accountTransfers.clear(),
             database.transactions.clear(),
             database.categories.clear(),
             database.budgets.clear(),
@@ -370,6 +480,10 @@ export async function applyRestore(
             database.appSettings.clear(),
           ]);
 
+          if (p.accounts.length > 0) await database.accounts.bulkAdd(p.accounts);
+          if (p.accountTransfers.length > 0) {
+            await database.accountTransfers.bulkAdd(p.accountTransfers);
+          }
           if (p.categories.length > 0) await database.categories.bulkAdd(p.categories);
           if (p.transactions.length > 0) await database.transactions.bulkAdd(p.transactions);
           if (p.budgets.length > 0) await database.budgets.bulkAdd(p.budgets);
@@ -381,7 +495,12 @@ export async function applyRestore(
             await database.recurringTransactions.bulkAdd(p.recurringTransactions);
           }
           if (p.appSettings.length > 0) {
-            await database.appSettings.bulkAdd(p.appSettings);
+            await database.appSettings.bulkAdd(
+              p.appSettings.map((s) => ({
+                ...s,
+                schemaMetaVersion: CURRENT_DB_SCHEMA_VERSION,
+              }))
+            );
           } else {
             await database.appSettings.put(buildDefaultAppSettings(new Date().toISOString()));
           }
@@ -389,6 +508,8 @@ export async function applyRestore(
           return {
             mode: 'replace',
             insertedOrUpdatedCounts: {
+              accounts: p.accounts.length,
+              accountTransfers: p.accountTransfers.length,
               transactions: p.transactions.length,
               categories: p.categories.length,
               budgets: p.budgets.length,
@@ -404,6 +525,8 @@ export async function applyRestore(
         const overwrite = options.conflictStrategy === 'overwrite_existing';
         let skippedCount = 0;
         const counts = {
+          accounts: 0,
+          accountTransfers: 0,
           transactions: 0,
           categories: 0,
           budgets: 0,
@@ -412,7 +535,40 @@ export async function applyRestore(
           recurringTransactions: 0,
         };
 
-        // 1. Categories: map conflicting name+type to existing id so foreign keys stay clean
+        // 0. Accounts: map conflicting name or id so accountId foreign keys stay clean
+        const localAccounts = await database.accounts.toArray();
+        const localAccById = new Map(localAccounts.map((a) => [a.id, a]));
+        const localAccByName = new Map(
+          localAccounts.map((a) => [a.name.trim().toLowerCase(), a])
+        );
+        const accountIdRemap = new Map<string, string>();
+
+        for (const acc of p.accounts) {
+          const byId = localAccById.get(acc.id);
+          const byName = localAccByName.get(acc.name.trim().toLowerCase());
+
+          if (byId) {
+            if (overwrite) {
+              await database.accounts.put(acc);
+              counts.accounts += 1;
+            } else {
+              skippedCount += 1;
+            }
+            accountIdRemap.set(acc.id, byId.id);
+          } else if (byName) {
+            accountIdRemap.set(acc.id, byName.id);
+            skippedCount += 1;
+          } else {
+            await database.accounts.add(acc);
+            counts.accounts += 1;
+            accountIdRemap.set(acc.id, acc.id);
+          }
+        }
+
+        const resolveAccountId = (incomingAccId: string) =>
+          accountIdRemap.get(incomingAccId) ?? incomingAccId;
+
+        // 1. Categories
         const localCats = await database.categories.toArray();
         const localCatById = new Map(localCats.map((c) => [c.id, c]));
         const localCatByNameType = new Map(
@@ -447,12 +603,41 @@ export async function applyRestore(
         const resolveCategoryId = (incomingCatId: string) =>
           categoryIdRemap.get(incomingCatId) ?? incomingCatId;
 
+        // 1b. Account Transfers
+        const localTransferIds = new Set(
+          (await database.accountTransfers.toArray()).map((tr) => tr.id)
+        );
+        for (const tr of p.accountTransfers) {
+          const fromId = resolveAccountId(tr.fromAccountId);
+          const toId = resolveAccountId(tr.toAccountId);
+          if (fromId === toId) {
+            skippedCount += 1;
+            continue;
+          }
+          const normalized = { ...tr, fromAccountId: fromId, toAccountId: toId };
+          if (localTransferIds.has(tr.id)) {
+            if (overwrite) {
+              await database.accountTransfers.put(normalized);
+              counts.accountTransfers += 1;
+            } else {
+              skippedCount += 1;
+            }
+          } else {
+            await database.accountTransfers.add(normalized);
+            counts.accountTransfers += 1;
+          }
+        }
+
         // 2. Recurring rules
         const localRecurrings = new Set(
           (await database.recurringTransactions.toArray()).map((r) => r.id)
         );
         for (const r of p.recurringTransactions) {
-          const normalized = { ...r, categoryId: resolveCategoryId(r.categoryId) };
+          const normalized = {
+            ...r,
+            categoryId: resolveCategoryId(r.categoryId),
+            accountId: resolveAccountId(r.accountId),
+          };
           if (localRecurrings.has(r.id)) {
             if (overwrite) {
               await database.recurringTransactions.put(normalized);
@@ -471,7 +656,11 @@ export async function applyRestore(
           (await database.transactions.toArray()).map((t) => t.id)
         );
         for (const t of p.transactions) {
-          const normalized = { ...t, categoryId: resolveCategoryId(t.categoryId) };
+          const normalized = {
+            ...t,
+            categoryId: resolveCategoryId(t.categoryId),
+            accountId: resolveAccountId(t.accountId),
+          };
           if (localTxIds.has(t.id)) {
             if (overwrite) {
               await database.transactions.put(normalized);
@@ -485,7 +674,7 @@ export async function applyRestore(
           }
         }
 
-        // 4. Budgets (handle both id & unique [categoryId+month] business key)
+        // 4. Budgets
         const localBudgets = await database.budgets.toArray();
         const localBudgetById = new Map(localBudgets.map((b) => [b.id, b]));
         const localBudgetByKey = new Map(
@@ -582,7 +771,10 @@ export async function applyRestore(
 
         // 6. Optional settings overwrite in Merge mode
         if (options.overwriteSettings && p.appSettings[0]) {
-          await database.appSettings.put(p.appSettings[0]);
+          await database.appSettings.put({
+            ...p.appSettings[0],
+            schemaMetaVersion: CURRENT_DB_SCHEMA_VERSION,
+          });
         }
 
         return {

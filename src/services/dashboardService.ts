@@ -1,5 +1,10 @@
 import { db, type FinoraDatabase } from '@/db/database';
-import type { BudgetEvaluationView, GoalView, TransactionView } from '@/db/types';
+import type {
+  AccountView,
+  BudgetEvaluationView,
+  GoalView,
+  TransactionView,
+} from '@/db/types';
 import {
   getLastNMonthsList,
   getLocalToday,
@@ -7,6 +12,7 @@ import {
   getMonthShortLabel,
 } from '@/domain/dates';
 import {
+  calculateAccountBalances,
   calculateAvailableBalance,
   calculateBudgetMetrics,
   calculateCashflowSummary,
@@ -34,6 +40,7 @@ export interface DashboardSummary {
   monthlyExpense: number;
   monthlyNetCashflow: number;
   savingsRatePct: number | null;
+  accounts: AccountView[];
   budgetAlerts: BudgetEvaluationView[];
   activeGoals: GoalView[];
   recentTransactions: TransactionView[];
@@ -53,28 +60,57 @@ export async function getDashboardSummary(
   }
 
   try {
-    const [allTransactions, categories, monthBudgets, goals, settings] =
-      await Promise.all([
-        database.transactions.toArray(),
-        database.categories.toArray(),
-        database.budgets.where('month').equals(month).toArray(),
-        database.financialGoals.toArray(),
-        database.appSettings.get('default'),
-      ]);
+    const [
+      allTransactions,
+      categories,
+      accounts,
+      accountTransfers,
+      monthBudgets,
+      goals,
+      settings,
+    ] = await Promise.all([
+      database.transactions.toArray(),
+      database.categories.toArray(),
+      database.accounts.toArray(),
+      database.accountTransfers.toArray(),
+      database.budgets.where('month').equals(month).toArray(),
+      database.financialGoals.toArray(),
+      database.appSettings.get('default'),
+    ]);
 
     const categoryMap = new Map(categories.map((c) => [c.id, c]));
+    const accountMap = new Map(accounts.map((a) => [a.id, a]));
     const { startDate, endDate } = getMonthDateBounds(month);
 
-    const netBalance = calculateNetBalance(allTransactions);
+    const netBalance = calculateNetBalance(allTransactions, accounts, accountTransfers);
     const totalAllocatedSavings = calculateTotalAllocatedSavings(goals);
     const availableBalance = calculateAvailableBalance(netBalance, goals);
+
+    const accountMetrics = calculateAccountBalances(
+      accounts,
+      allTransactions,
+      accountTransfers
+    );
+    const activeAccounts: AccountView[] = accounts
+      .filter((a) => !a.isArchived)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'id-ID'))
+      .map((a) => {
+        const m = accountMetrics.get(a.id) ?? {
+          currentBalance: a.initialBalance,
+          totalIncome: 0,
+          totalExpense: 0,
+          transferIn: 0,
+          transferOut: 0,
+          transactionCount: 0,
+        };
+        return { ...a, ...m };
+      });
 
     const monthTxs = allTransactions.filter(
       (t) => t.date >= startDate && t.date <= endDate
     );
     const monthCashflow = calculateCashflowSummary(monthTxs);
 
-    // Budget evaluation for selected month
     const spentByCategory = new Map<string, number>();
     for (const tx of monthTxs) {
       if (tx.type === 'expense') {
@@ -112,7 +148,6 @@ export async function getDashboardSummary(
         b.utilizationPct - a.utilizationPct
     );
 
-    // Top 3 active goals
     const activeGoals: GoalView[] = goals
       .filter((g) => g.status === 'active')
       .map((g) => ({
@@ -122,22 +157,25 @@ export async function getDashboardSummary(
       .sort((a, b) => b.progressPct - a.progressPct)
       .slice(0, 3);
 
-    // Recent 5 transactions
     const sortedTxs = [...allTransactions].sort(
       (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)
     );
     const recentTransactions: TransactionView[] = sortedTxs.slice(0, 5).map((tx) => {
       const cat = categoryMap.get(tx.categoryId);
+      const acc = accountMap.get(tx.accountId);
       return {
         ...tx,
         categoryName: cat?.name ?? 'Lainnya',
         categoryIcon: cat?.icon ?? 'tag',
         categoryColor: cat?.color ?? '#94A3B8',
         categoryArchived: cat?.isArchived ?? false,
+        accountName: acc?.name ?? 'Akun Lainnya',
+        accountType: acc?.type ?? 'other',
+        accountColor: acc?.color ?? '#94A3B8',
+        accountArchived: acc?.isArchived ?? false,
       };
     });
 
-    // 6 months cashflow trend ending at `month`
     const trendMonths = getLastNMonthsList(month, 6);
     const monthSums = new Map<string, { income: number; expense: number }>();
     for (const m of trendMonths) {
@@ -162,7 +200,6 @@ export async function getDashboardSummary(
       };
     });
 
-    // FR-023: Backup reminder heuristic
     const totalTransactionCount = allTransactions.length;
     let shouldRemindBackup = false;
     if (totalTransactionCount >= 10) {
@@ -186,6 +223,7 @@ export async function getDashboardSummary(
       monthlyExpense: monthCashflow.totalExpense,
       monthlyNetCashflow: monthCashflow.netCashflow,
       savingsRatePct: monthCashflow.savingsRatePct,
+      accounts: activeAccounts,
       budgetAlerts: evaluatedBudgets,
       activeGoals,
       recentTransactions,

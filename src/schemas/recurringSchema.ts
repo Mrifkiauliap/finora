@@ -15,6 +15,7 @@ const BaseRecurringObject = z
     type: TransactionTypeSchema,
     amount: SafePositiveIdrSchema,
     categoryId: EntityIdSchema,
+    accountId: EntityIdSchema,
     note: z.string().trim().max(500, 'Catatan maksimal 500 karakter.').default(''),
     paymentMethod: PaymentMethodSchema,
     frequency: RecurringFrequencySchema,
@@ -39,12 +40,34 @@ export const CreateRecurringSchema = BaseRecurringObject.refine(
 
 export const UpdateRecurringSchema = CreateRecurringSchema;
 
+export const RecurringTransactionRecordV1Schema = z
+  .object({
+    id: z.string().uuid(),
+    type: TransactionTypeSchema,
+    amount: SafePositiveIdrSchema,
+    categoryId: EntityIdSchema,
+    note: z.string().trim().max(500),
+    paymentMethod: PaymentMethodSchema,
+    frequency: RecurringFrequencySchema,
+    interval: z.number().int().min(1).max(365),
+    anchorDay: z.number().int().min(1).max(31).nullable(),
+    startDate: CalendarDateSchema,
+    endDate: CalendarDateSchema.nullable(),
+    nextRunDate: CalendarDateSchema,
+    lastGeneratedDate: CalendarDateSchema.nullable(),
+    isActive: z.boolean(),
+    createdAt: IsoUtcDatetimeSchema,
+    updatedAt: IsoUtcDatetimeSchema,
+  })
+  .strict();
+
 export const RecurringTransactionRecordSchema = z
   .object({
     id: z.string().uuid(),
     type: TransactionTypeSchema,
     amount: SafePositiveIdrSchema,
     categoryId: EntityIdSchema,
+    accountId: EntityIdSchema,
     note: z.string().trim().max(500),
     paymentMethod: PaymentMethodSchema,
     frequency: RecurringFrequencySchema,

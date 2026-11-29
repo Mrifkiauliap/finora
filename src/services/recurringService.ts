@@ -31,19 +31,24 @@ export async function listRecurringRules(
   database: FinoraDatabase = db
 ): Promise<ServiceResult<RecurringRuleView[]>> {
   try {
-    const [rules, categories] = await Promise.all([
+    const [rules, categories, accounts] = await Promise.all([
       database.recurringTransactions.orderBy('createdAt').reverse().toArray(),
       database.categories.toArray(),
+      database.accounts.toArray(),
     ]);
     const categoryMap = new Map(categories.map((c) => [c.id, c]));
+    const accountMap = new Map(accounts.map((a) => [a.id, a]));
 
     const views: RecurringRuleView[] = rules.map((r) => {
       const cat = categoryMap.get(r.categoryId);
+      const acc = accountMap.get(r.accountId);
       return {
         ...r,
         categoryName: cat?.name ?? 'Kategori Dihapus',
         categoryIcon: cat?.icon ?? 'tag',
         categoryColor: cat?.color ?? '#94A3B8',
+        accountName: acc?.name ?? 'Akun Lainnya',
+        accountType: acc?.type ?? 'other',
         upcomingDates: r.isActive ? previewNextOccurrences(r, 3) : [],
       };
     });
@@ -67,10 +72,15 @@ export async function createRecurringRule(
   try {
     const record = await database.transaction(
       'rw',
+      database.accounts,
       database.categories,
       database.recurringTransactions,
       async () => {
-        const category = await database.categories.get(data.categoryId);
+        const [category, account] = await Promise.all([
+          database.categories.get(data.categoryId),
+          database.accounts.get(data.accountId),
+        ]);
+
         if (!category) {
           throw new ServiceDomainError({
             code: 'NOT_FOUND',
@@ -93,6 +103,21 @@ export async function createRecurringRule(
           });
         }
 
+        if (!account) {
+          throw new ServiceDomainError({
+            code: 'NOT_FOUND',
+            message: 'Akun yang dipilih tidak ditemukan.',
+            fieldErrors: { accountId: ['Akun tidak ditemukan.'] },
+          });
+        }
+        if (account.isArchived) {
+          throw new ServiceDomainError({
+            code: 'BUSINESS_RULE_VIOLATION',
+            message: 'Akun yang diarsipkan tidak dapat dipilih untuk aturan baru.',
+            fieldErrors: { accountId: ['Akun sudah diarsipkan.'] },
+          });
+        }
+
         const nowIso = new Date().toISOString();
         const anchorDay =
           data.frequency === 'monthly' ? extractDayOfMonth(data.startDate) : null;
@@ -102,6 +127,7 @@ export async function createRecurringRule(
           type: data.type,
           amount: data.amount,
           categoryId: data.categoryId,
+          accountId: data.accountId,
           note: data.note,
           paymentMethod: data.paymentMethod,
           frequency: data.frequency,
@@ -141,6 +167,7 @@ export async function updateRecurringRule(
   try {
     const updated = await database.transaction(
       'rw',
+      database.accounts,
       database.categories,
       database.recurringTransactions,
       async () => {
@@ -152,7 +179,11 @@ export async function updateRecurringRule(
           });
         }
 
-        const category = await database.categories.get(data.categoryId);
+        const [category, account] = await Promise.all([
+          database.categories.get(data.categoryId),
+          database.accounts.get(data.accountId),
+        ]);
+
         if (!category || category.type !== data.type) {
           throw new ServiceDomainError({
             code: 'BUSINESS_RULE_VIOLATION',
@@ -168,10 +199,24 @@ export async function updateRecurringRule(
           });
         }
 
+        if (!account) {
+          throw new ServiceDomainError({
+            code: 'NOT_FOUND',
+            message: 'Akun yang dipilih tidak ditemukan.',
+            fieldErrors: { accountId: ['Akun tidak ditemukan.'] },
+          });
+        }
+        if (account.isArchived && data.accountId !== existing.accountId) {
+          throw new ServiceDomainError({
+            code: 'BUSINESS_RULE_VIOLATION',
+            message: 'Akun yang diarsipkan tidak dapat dipilih.',
+            fieldErrors: { accountId: ['Akun sudah diarsipkan.'] },
+          });
+        }
+
         const anchorDay =
           data.frequency === 'monthly' ? extractDayOfMonth(data.startDate) : null;
 
-        // Jika startDate diubah lebih maju dari nextRunDate atau belum pernah digenerate, sinkronkan nextRunDate
         let nextRunDate = existing.nextRunDate;
         if (!existing.lastGeneratedDate) {
           nextRunDate = data.startDate;
@@ -187,6 +232,7 @@ export async function updateRecurringRule(
           type: data.type,
           amount: data.amount,
           categoryId: data.categoryId,
+          accountId: data.accountId,
           note: data.note,
           paymentMethod: data.paymentMethod,
           frequency: data.frequency,
@@ -249,7 +295,6 @@ export async function deleteRecurringRule(
     if (!existing) {
       return err('NOT_FOUND', 'Aturan transaksi berulang tidak ditemukan.');
     }
-    // RULE-016: Menghapus aturan tidak menghapus transaksi historis yang sudah terbentuk
     await database.recurringTransactions.delete(id);
     return ok({ deletedId: id });
   } catch (error) {
@@ -295,7 +340,6 @@ export async function materializeDueTransactions(
               break;
             }
 
-            // RULE-015: Idempotency check via compound index
             const existingOcc = await database.transactions
               .where('[recurringRuleId+recurringOccurrenceDate]')
               .equals([freshRule.id, cursor])
@@ -308,6 +352,7 @@ export async function materializeDueTransactions(
                 type: freshRule.type,
                 amount: freshRule.amount,
                 categoryId: freshRule.categoryId,
+                accountId: freshRule.accountId,
                 date: cursor,
                 note: freshRule.note,
                 paymentMethod: freshRule.paymentMethod,

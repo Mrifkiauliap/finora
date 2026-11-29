@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  ACCOUNT_ICONS,
   CATEGORY_ICONS,
   MAX_IDR_AMOUNT,
   MAX_WARNING_THRESHOLD_PCT,
@@ -16,6 +17,15 @@ export const PaymentMethodSchema = z.enum([
   'e_wallet',
   'debit_card',
   'credit_card',
+  'other',
+]);
+
+export const AccountTypeSchema = z.enum([
+  'bank',
+  'e_wallet',
+  'cash',
+  'credit_card',
+  'investment',
   'other',
 ]);
 
@@ -52,12 +62,25 @@ export const SafeNonNegativeIdrSchema = z
   .max(MAX_IDR_AMOUNT, 'Nominal melebihi batas maksimum.')
   .refine((v) => Number.isSafeInteger(v), 'Nominal melebihi batas integer aman.');
 
+export const SafeSignedIdrSchema = z
+  .number({
+    invalid_type_error: 'Nominal harus berupa angka bulat.',
+  })
+  .int('Nominal IDR harus bilangan bulat.')
+  .min(-MAX_IDR_AMOUNT, 'Nominal di bawah batas minimum.')
+  .max(MAX_IDR_AMOUNT, 'Nominal melebihi batas maksimum.')
+  .refine((v) => Number.isSafeInteger(v), 'Nominal melebihi batas integer aman.');
+
 export const HexColorSchema = z
   .string()
   .regex(/^#[0-9A-Fa-f]{6}$/, 'Warna harus format hex #RRGGBB.');
 
 export const CategoryIconSchema = z.enum(CATEGORY_ICONS, {
   errorMap: () => ({ message: 'Ikon kategori tidak dikenali.' }),
+});
+
+export const AccountIconSchema = z.enum(ACCOUNT_ICONS, {
+  errorMap: () => ({ message: 'Ikon akun tidak dikenali.' }),
 });
 
 export const WarningThresholdSchema = z

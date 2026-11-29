@@ -22,6 +22,7 @@ export function serializeTransactionsToCsv(rows: TransactionView[]): string {
   const headers = [
     'Tanggal',
     'Tipe',
+    'Akun',
     'Kategori',
     'Metode Pembayaran',
     'Catatan',
@@ -36,6 +37,7 @@ export function serializeTransactionsToCsv(rows: TransactionView[]): string {
     const line = [
       sanitizeCsvCell(row.date),
       sanitizeCsvCell(typeLabel),
+      sanitizeCsvCell(row.accountName),
       sanitizeCsvCell(row.categoryName),
       sanitizeCsvCell(paymentLabel),
       sanitizeCsvCell(row.note),

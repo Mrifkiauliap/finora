@@ -1,17 +1,28 @@
 import Dexie, { type Table } from 'dexie';
+import { APP_CONFIG } from '@/config/app';
+import {
+  buildDefaultAccounts,
+  buildLegacyExtraAccount,
+  mapLegacyPaymentMethodToAccountId,
+} from './seed';
 import type {
+  AccountRecord,
+  AccountTransferRecord,
   AppSettingsRecord,
   BudgetRecord,
   CategoryRecord,
   FinancialGoalRecord,
   GoalContributionRecord,
+  PaymentMethod,
   RecurringTransactionRecord,
   TransactionRecord,
 } from './types';
 
-export const CURRENT_DB_SCHEMA_VERSION = 1;
+export const CURRENT_DB_SCHEMA_VERSION = APP_CONFIG.dbSchemaVersion;
 
 export class FinoraDatabase extends Dexie {
+  accounts!: Table<AccountRecord, string>;
+  accountTransfers!: Table<AccountTransferRecord, string>;
   transactions!: Table<TransactionRecord, string>;
   categories!: Table<CategoryRecord, string>;
   budgets!: Table<BudgetRecord, string>;
@@ -20,7 +31,7 @@ export class FinoraDatabase extends Dexie {
   recurringTransactions!: Table<RecurringTransactionRecord, string>;
   appSettings!: Table<AppSettingsRecord, string>;
 
-  constructor(name = 'FinoraDB') {
+  constructor(name = APP_CONFIG.dbName) {
     super(name);
 
     this.version(1).stores({
@@ -39,6 +50,86 @@ export class FinoraDatabase extends Dexie {
       appSettings:
         'id',
     });
+
+    this.version(2)
+      .stores({
+        accounts:
+          'id, type, name, isSystem, isArchived, sortOrder, [type+isArchived]',
+        accountTransfers:
+          'id, fromAccountId, toAccountId, date, createdAt',
+        transactions:
+          'id, type, categoryId, accountId, date, [type+date], [categoryId+date], [accountId+date], recurringRuleId, [recurringRuleId+recurringOccurrenceDate], createdAt',
+        categories:
+          'id, type, name, isSystem, isArchived, sortOrder, [type+isArchived]',
+        budgets:
+          'id, categoryId, month, &[categoryId+month]',
+        financialGoals:
+          'id, status, deadline, createdAt',
+        goalContributions:
+          'id, goalId, date, [goalId+date], createdAt',
+        recurringTransactions:
+          'id, type, categoryId, accountId, isActive, nextRunDate, [isActive+nextRunDate]',
+        appSettings:
+          'id',
+      })
+      .upgrade(async (tx) => {
+        const nowIso = new Date().toISOString();
+        const accountsTable = tx.table<AccountRecord, string>('accounts');
+        const txTable = tx.table<Record<string, unknown>, string>('transactions');
+        const recurringTable = tx.table<Record<string, unknown>, string>('recurringTransactions');
+        const settingsTable = tx.table<AppSettingsRecord, string>('appSettings');
+
+        const existingAccounts = await accountsTable.toArray();
+        const existingAccountIds = new Set(existingAccounts.map((a) => a.id));
+
+        const defaults = buildDefaultAccounts(nowIso).filter(
+          (acc) => !existingAccountIds.has(acc.id)
+        );
+        if (defaults.length > 0) {
+          await accountsTable.bulkPut(defaults);
+          for (const d of defaults) existingAccountIds.add(d.id);
+        }
+
+        let needsCredit = false;
+        let needsOther = false;
+
+        await txTable.toCollection().modify((record) => {
+          if (typeof record.accountId === 'string' && record.accountId.length > 0) {
+            return;
+          }
+          const pm = (record.paymentMethod as PaymentMethod | undefined) ?? 'other';
+          const mappedId = mapLegacyPaymentMethodToAccountId(pm);
+          if (mappedId === 'acc-sys-credit') needsCredit = true;
+          if (mappedId === 'acc-sys-other') needsOther = true;
+          record.accountId = mappedId;
+        });
+
+        await recurringTable.toCollection().modify((record) => {
+          if (typeof record.accountId === 'string' && record.accountId.length > 0) {
+            return;
+          }
+          const pm = (record.paymentMethod as PaymentMethod | undefined) ?? 'other';
+          const mappedId = mapLegacyPaymentMethodToAccountId(pm);
+          if (mappedId === 'acc-sys-credit') needsCredit = true;
+          if (mappedId === 'acc-sys-other') needsOther = true;
+          record.accountId = mappedId;
+        });
+
+        const extras: AccountRecord[] = [];
+        if (needsCredit && !existingAccountIds.has('acc-sys-credit')) {
+          extras.push(buildLegacyExtraAccount('acc-sys-credit', nowIso));
+        }
+        if (needsOther && !existingAccountIds.has('acc-sys-other')) {
+          extras.push(buildLegacyExtraAccount('acc-sys-other', nowIso));
+        }
+        if (extras.length > 0) {
+          await accountsTable.bulkPut(extras);
+        }
+
+        await settingsTable.toCollection().modify((setting) => {
+          setting.schemaMetaVersion = 2;
+        });
+      });
   }
 }
 

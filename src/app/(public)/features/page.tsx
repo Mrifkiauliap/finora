@@ -30,11 +30,11 @@ const FEATURE_MODULES = [
   {
     icon: Wallet,
     badge: 'Inti',
-    title: 'Pencatatan Transaksi & Pencarian Cepat',
+    title: 'Multi-Akun, Transfer & Keypad Kalkulator',
     points: [
-      'Catat pemasukan dan pengeluaran Rupiah dengan angka bulat yang akurat.',
-      'Pilih tanggal transaksi sesuai kalender harian lengkap dengan catatan dan metode pembayaran.',
-      'Cari riwayat seketika serta saring berdasarkan tanggal, tipe transaksi, kategori, atau metode bayar.',
+      'Kelola saldo terpisah untuk Bank (BSI, Bank Jago, BCA, dll.), E-Wallet (GoPay, Dana), Tunai, dan Investasi.',
+      'Transfer saldo antar-akun (mis. top up e-wallet) dengan dukungan biaya admin tanpa double-counting pengeluaran.',
+      'Keypad kalkulator nominal ala e-wallet di ponsel (+, −, ×, ÷, 000) yang bisa diatur di Pengaturan.',
     ],
   },
   {
@@ -100,11 +100,11 @@ const FEATURE_MODULES = [
   {
     icon: DatabaseBackup,
     badge: 'Portabilitas',
-    title: 'Backup & Restore dengan Pratinjau',
+    title: 'Sync P2P HP ↔ Laptop & Backup SHA-256',
     points: [
-      'Unduh seluruh data transaksi, anggaran, target, dan kategori ke satu file cadangan kapan saja.',
-      'Lihat ringkasan isi file dan potensi konflik sebelum memulihkan data ke perangkat lain.',
-      'Pilih gabungkan data baru atau ganti seluruh isi aplikasi sesuai kebutuhan Anda.',
+      'Sinkronkan data langsung antar browser HP dan laptop via QR Code / WebRTC terenkripsi tanpa server cloud.',
+      'Unduh seluruh data akun, transaksi, anggaran, dan target ke satu file cadangan JSON terverifikasi SHA-256.',
+      'Lihat pratinjau isi data dan pilih gabungkan (Merge) atau samakan penuh sebelum diterapkan.',
     ],
   },
   {

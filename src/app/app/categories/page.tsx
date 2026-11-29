@@ -5,7 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Archive, ArchiveRestore, Pencil, Plus, Shield, Trash2 } from 'lucide-react';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { CategoryBadge } from '@/components/shared/CategoryBadge';
-import { CategoryIcon } from '@/components/shared/CategoryIcon';
+import { IconColorPicker } from '@/components/shared/IconColorPicker';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -336,46 +336,14 @@ export default function CategoriesPage() {
               ) : null}
             </div>
 
-            <div className="space-y-1.5">
-              <span className="block text-sm font-medium text-[var(--text-primary)]">Ikon</span>
-              <div className="grid grid-cols-6 sm:grid-cols-7 gap-2">
-                {CATEGORY_ICONS.map((ic) => (
-                  <button
-                    key={ic}
-                    type="button"
-                    aria-label={`Pilih ikon ${ic}`}
-                    onClick={() => setCatIcon(ic)}
-                    className={cn(
-                      'h-10 rounded-lg border flex items-center justify-center cursor-pointer',
-                      catIcon === ic
-                        ? 'bg-emerald-500/20 border-[var(--accent-primary)] text-[var(--accent-primary)]'
-                        : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
-                    )}
-                  >
-                    <CategoryIcon name={ic} className="w-4 h-4" />
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="block text-sm font-medium text-[var(--text-primary)]">Warna</span>
-              <div className="flex flex-wrap gap-2">
-                {CATEGORY_COLORS.map((col) => (
-                  <button
-                    key={col}
-                    type="button"
-                    aria-label={`Pilih warna ${col}`}
-                    onClick={() => setCatColor(col)}
-                    className={cn(
-                      'w-8 h-8 rounded-full border-2 cursor-pointer',
-                      catColor === col ? 'border-white scale-110' : 'border-transparent'
-                    )}
-                    style={{ backgroundColor: col }}
-                  />
-                ))}
-              </div>
-            </div>
+            <IconColorPicker
+              icons={CATEGORY_ICONS}
+              selectedIcon={catIcon}
+              onSelectIcon={(ic) => setCatIcon(ic as CategoryIconKey)}
+              selectedColor={catColor}
+              onSelectColor={setCatColor}
+              previewLabel={catName.trim() || 'Nama Kategori'}
+            />
 
             <div className="pt-2 flex justify-end gap-2">
               <Button variant="outline" onClick={() => setModalOpen(false)}>

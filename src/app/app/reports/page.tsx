@@ -205,6 +205,7 @@ export default function ReportsPage() {
                   <tr className="border-b border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]">
                     <th className="py-2.5 pr-3">Tanggal</th>
                     <th className="py-2.5 px-3">Tipe</th>
+                    <th className="py-2.5 px-3">Akun</th>
                     <th className="py-2.5 px-3">Kategori</th>
                     <th className="py-2.5 px-3">Metode</th>
                     <th className="py-2.5 px-3">Catatan</th>
@@ -219,6 +220,9 @@ export default function ReportsPage() {
                       </td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         {tx.type === 'income' ? 'Pemasukan' : 'Pengeluaran'}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap font-medium">
+                        {tx.accountName}
                       </td>
                       <td className="py-2.5 px-3 whitespace-nowrap">{tx.categoryName}</td>
                       <td className="py-2.5 px-3 whitespace-nowrap text-xs text-[var(--text-secondary)]">

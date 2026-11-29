@@ -19,10 +19,12 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@/components/providers/AppProviders', () => ({
+  useOptionalAppContext: () => null,
   useAppContext: () => ({
     settings: undefined,
     resolvedTheme: 'dark',
     isMasked: false,
+    useCalculatorKeypad: false,
     togglePrivacyMask: vi.fn().mockResolvedValue(undefined),
     setThemePreference: vi.fn().mockResolvedValue(undefined),
     showToast: vi.fn(),

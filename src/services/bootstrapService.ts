@@ -1,5 +1,9 @@
 import { db, type FinoraDatabase } from '@/db/database';
-import { buildDefaultAppSettings, buildSystemCategories } from '@/db/seed';
+import {
+  buildDefaultAccounts,
+  buildDefaultAppSettings,
+  buildSystemCategories,
+} from '@/db/seed';
 import { getLocalToday } from '@/domain/dates';
 import { loadDemoData } from './demoDataService';
 import { mapDexieError, ok, type ServiceResult } from './errors';
@@ -32,6 +36,7 @@ export async function initializeApp(
 
     const { seeded, isFirstRun } = await database.transaction(
       'rw',
+      database.accounts,
       database.categories,
       database.appSettings,
       async () => {
@@ -48,6 +53,12 @@ export async function initializeApp(
         const catCount = await database.categories.count();
         if (catCount === 0) {
           await database.categories.bulkPut(buildSystemCategories(nowIso));
+          didSeed = true;
+        }
+
+        const accCount = await database.accounts.count();
+        if (accCount === 0) {
+          await database.accounts.bulkPut(buildDefaultAccounts(nowIso));
           didSeed = true;
         }
 

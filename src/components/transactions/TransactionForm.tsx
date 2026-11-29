@@ -1,12 +1,18 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { subDays, format } from 'date-fns';
 import { db } from '@/db/database';
 import type { PaymentMethod, TransactionRecord, TransactionType } from '@/db/types';
-import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from '@/domain/constants';
+import {
+  ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD,
+  ACCOUNT_TYPE_LABELS,
+  PAYMENT_METHODS,
+  PAYMENT_METHOD_LABELS,
+} from '@/domain/constants';
 import { getLocalToday } from '@/domain/dates';
 import { createTransaction, updateTransaction } from '@/services/transactionService';
 import { useAppContext } from '@/components/providers/AppProviders';
@@ -38,29 +44,42 @@ export function TransactionForm({
   const [categoryId, setCategoryId] = React.useState<string>(
     initialTransaction?.categoryId ?? ''
   );
+  const [accountId, setAccountId] = React.useState<string>(
+    initialTransaction?.accountId ?? ''
+  );
   const [date, setDate] = React.useState<string>(
     initialTransaction?.date ?? getLocalToday()
   );
   const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethod>(
     initialTransaction?.paymentMethod ?? 'cash'
   );
+  const [paymentManuallySet, setPaymentManuallySet] = React.useState(mode === 'edit');
   const [note, setNote] = React.useState<string>(initialTransaction?.note ?? '');
   const [submitting, setSubmitting] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
 
   const allCategories = useLiveQuery(() => db.categories.toArray(), [], []);
+  const allAccounts = useLiveQuery(() => db.accounts.toArray(), [], []);
 
   const availableCategories = React.useMemo(() => {
     return allCategories
       .filter((c) => {
         if (c.type !== type) return false;
         if (!c.isArchived) return true;
-        // Pada mode edit, tetap tampilkan kategori arsip jika itu kategori awal transaksi ini
         return mode === 'edit' && initialTransaction?.categoryId === c.id;
       })
       .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'id-ID'));
   }, [allCategories, type, mode, initialTransaction?.categoryId]);
+
+  const availableAccounts = React.useMemo(() => {
+    return allAccounts
+      .filter((a) => {
+        if (!a.isArchived) return true;
+        return mode === 'edit' && initialTransaction?.accountId === a.id;
+      })
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'id-ID'));
+  }, [allAccounts, mode, initialTransaction?.accountId]);
 
   React.useEffect(() => {
     if (availableCategories.length === 0) return;
@@ -69,6 +88,31 @@ export function TransactionForm({
       setCategoryId(availableCategories[0]?.id ?? '');
     }
   }, [availableCategories, categoryId]);
+
+  React.useEffect(() => {
+    if (availableAccounts.length === 0) return;
+    const stillValid = availableAccounts.some((a) => a.id === accountId);
+    if (!stillValid) {
+      const firstAcc = availableAccounts[0];
+      if (firstAcc) {
+        setAccountId(firstAcc.id);
+        if (!paymentManuallySet) {
+          setPaymentMethod(ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD[firstAcc.type]);
+        }
+      }
+    }
+  }, [availableAccounts, accountId, paymentManuallySet]);
+
+  const handleAccountSelect = (nextAccountId: string) => {
+    setAccountId(nextAccountId);
+    setFieldErrors((prev) => ({ ...prev, accountId: [] }));
+    if (!paymentManuallySet) {
+      const chosen = availableAccounts.find((a) => a.id === nextAccountId);
+      if (chosen) {
+        setPaymentMethod(ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD[chosen.type]);
+      }
+    }
+  };
 
   const handleTypeChange = (nextType: TransactionType) => {
     if (nextType === type) return;
@@ -89,12 +133,17 @@ export function TransactionForm({
       setFieldErrors({ categoryId: ['Pilih kategori transaksi.'] });
       return;
     }
+    if (!accountId) {
+      setFieldErrors({ accountId: ['Pilih akun atau dompet transaksi.'] });
+      return;
+    }
 
     setSubmitting(true);
     const payload = {
       type,
       amount,
       categoryId,
+      accountId,
       date,
       note: note.trim(),
       paymentMethod,
@@ -193,6 +242,61 @@ export function TransactionForm({
           placeholder="Contoh: 35.000"
           required
         />
+
+        {/* Account Picker */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="tx-account"
+              className="block text-sm font-medium text-[var(--text-primary)]"
+            >
+              Akun / Dompet <span className="text-[var(--status-danger-text)]">*</span>
+            </label>
+            <Link
+              href="/app/accounts"
+              className="text-xs font-medium text-[var(--accent-primary)] hover:underline"
+            >
+              Kelola Akun
+            </Link>
+          </div>
+          <NativeSelect
+            id="tx-account"
+            value={accountId}
+            onChange={(e) => handleAccountSelect(e.target.value)}
+            hasError={Boolean(fieldErrors.accountId?.[0])}
+          >
+            {availableAccounts.map((acc) => (
+              <option key={acc.id} value={acc.id}>
+                {acc.name} ({ACCOUNT_TYPE_LABELS[acc.type]})
+                {acc.isArchived ? ' (Arsip)' : ''}
+              </option>
+            ))}
+          </NativeSelect>
+          {fieldErrors.accountId?.[0] ? (
+            <p className="text-xs text-[var(--status-danger-text)]">
+              {fieldErrors.accountId[0]}
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {availableAccounts.slice(0, 6).map((acc) => (
+                <button
+                  key={acc.id}
+                  type="button"
+                  onClick={() => handleAccountSelect(acc.id)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border transition-colors cursor-pointer',
+                    accountId === acc.id
+                      ? 'bg-emerald-500/15 border-[var(--accent-primary)] text-[var(--accent-primary)] font-semibold'
+                      : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  )}
+                >
+                  <CategoryIcon name={acc.icon} className="w-3 h-3" />
+                  {acc.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* Category Picker */}
         <div className="space-y-1.5">
@@ -302,7 +406,10 @@ export function TransactionForm({
           <NativeSelect
             id="tx-payment"
             value={paymentMethod}
-            onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+            onChange={(e) => {
+              setPaymentManuallySet(true);
+              setPaymentMethod(e.target.value as PaymentMethod);
+            }}
           >
             {PAYMENT_METHODS.map((pm) => (
               <option key={pm} value={pm}>

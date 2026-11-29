@@ -21,6 +21,7 @@ import { BudgetProgressCard } from '@/components/budgets/BudgetProgressCard';
 import { CashflowMiniChart } from '@/components/dashboard/CashflowMiniChart';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { CategoryBadge } from '@/components/shared/CategoryBadge';
+import { CategoryIcon } from '@/components/shared/CategoryIcon';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ErrorFallback } from '@/components/shared/ErrorFallback';
 import { KpiSummaryCard } from '@/components/shared/KpiSummaryCard';
@@ -29,7 +30,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { db } from '@/db/database';
-import { PAYMENT_METHOD_LABELS } from '@/domain/constants';
+import { ACCOUNT_TYPE_LABELS, PAYMENT_METHOD_LABELS } from '@/domain/constants';
 import {
   formatIndonesianDate,
   formatIndonesianMonth,
@@ -53,8 +54,22 @@ export default function DashboardPage() {
       showToast(res.error.message, 'error');
       return;
     }
-    showToast('Data contoh berhasil dimuat! Jelajahi dashboard, anggaran, target, dan analitik.');
+    showToast('Data contoh berhasil dimuat! Jelajahi dashboard, akun, anggaran, target, dan analitik.');
   };
+
+  const reactiveCounts = useLiveQuery(
+    () =>
+      Promise.all([
+        db.accounts.count(),
+        db.accountTransfers.count(),
+        db.transactions.count(),
+        db.budgets.count(),
+        db.financialGoals.count(),
+        db.categories.count(),
+      ]),
+    [],
+    [0, 0, 0, 0, 0, 0]
+  );
 
   const queryState = useLiveQuery(async (): Promise<{
     ok: boolean;
@@ -65,19 +80,7 @@ export default function DashboardPage() {
     const res = await getDashboardSummary(selectedMonth);
     if (!res.ok) return { ok: false, errorMessage: res.error.message };
     return { ok: true, data: res.data };
-  }, [bootstrapReady, selectedMonth]);
-
-  // Subscribe reaktif ke perubahan tabel agar dashboard langsung segar
-  useLiveQuery(
-    () =>
-      Promise.all([
-        db.transactions.count(),
-        db.budgets.count(),
-        db.financialGoals.count(),
-        db.categories.count(),
-      ]),
-    []
-  );
+  }, [bootstrapReady, selectedMonth, reactiveCounts]);
 
   const loading = !bootstrapReady || queryState === undefined || (queryState.ok && !queryState.data);
 
@@ -263,6 +266,60 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Accounts Strip */}
+      {!loading && summary && summary.accounts.length > 0 ? (
+        <Card className="p-4 sm:p-5">
+          <CardHeader className="mb-3">
+            <div>
+              <CardTitle>Saldo per Akun</CardTitle>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Ringkasan saldo tiap bank, e-wallet, dan dompet tunai
+              </p>
+            </div>
+            <Link
+              href="/app/accounts"
+              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 shrink-0"
+            >
+              Kelola & Transfer <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </CardHeader>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {summary.accounts.slice(0, 4).map((acc) => (
+              <Link
+                key={acc.id}
+                href="/app/accounts"
+                className="flex items-center gap-3 p-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 transition-colors"
+              >
+                <div
+                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: `${acc.color}20`,
+                    color: acc.color,
+                  }}
+                >
+                  <CategoryIcon name={acc.icon} className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                    {acc.name}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                    {ACCOUNT_TYPE_LABELS[acc.type]}
+                  </p>
+                  <MoneyText
+                    amount={acc.currentBalance}
+                    variant="balance"
+                    masked={isMasked}
+                    size="sm"
+                    className="font-bold mt-0.5 block"
+                  />
+                </div>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+
       {/* Empty Welcome CTA if 0 transactions */}
       {isEmptyState ? (
         <div className="space-y-3">
@@ -289,7 +346,7 @@ export default function DashboardPage() {
                   Ingin langsung coba fitur Finora dengan data contoh?
                 </p>
                 <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                  Isi otomatis transaksi 3 bulan terakhir, anggaran bulanan, target tabungan, dan jadwal berulang. Dapat dihapus kapan saja dari Pengaturan.
+                  Isi otomatis multi-akun (BSI, Bank Jago, GoPay, Dana), transaksi 3 bulan terakhir, anggaran, target, dan jadwal berulang. Dapat dihapus kapan saja dari Pengaturan.
                 </p>
               </div>
             </div>
@@ -401,7 +458,8 @@ export default function DashboardPage() {
                         size="sm"
                       />
                       <p className="text-xs text-[var(--text-secondary)] mt-1 truncate pl-9">
-                        {formatIndonesianDate(tx.date)} • {PAYMENT_METHOD_LABELS[tx.paymentMethod]}
+                        {formatIndonesianDate(tx.date)} • {tx.accountName} •{' '}
+                        {PAYMENT_METHOD_LABELS[tx.paymentMethod]}
                         {tx.note ? ` • ${tx.note}` : ''}
                       </p>
                     </div>

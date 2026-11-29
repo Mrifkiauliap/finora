@@ -1,0 +1,121 @@
+import { APP_CONFIG } from '@/config/app';
+
+export type ChangelogChangeType = 'added' | 'improved' | 'fixed';
+
+export interface ChangelogItem {
+  type: ChangelogChangeType;
+  title: string;
+  description: string;
+}
+
+export interface ChangelogEntry {
+  version: string;
+  date: string;
+  title: string;
+  summary: string;
+  highlights: string[];
+  changes: ChangelogItem[];
+}
+
+export const APP_VERSION = APP_CONFIG.version;
+
+export const CHANGELOG_CHANGE_LABELS: Record<ChangelogChangeType, string> = {
+  added: 'Fitur Baru',
+  improved: 'Peningkatan',
+  fixed: 'Perbaikan',
+};
+
+export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
+  {
+    version: '1.1.0',
+    date: '2026-11-29',
+    title: 'Multi-Akun (Bank & E-Wallet), Transfer Antar-Akun, dan PWA Polish',
+    summary:
+      'Finora kini mendukung pencatatan keuangan berbasis akun (seperti BSI, Bank Jago, GoPay, Dana, dan Tunai), pemindahan dana antar-akun bebas double-counting, migrasi otomatis dari data lama, serta halaman Changelog.',
+    highlights: ['Multi-Akun & Saldo Awal', 'Transfer Antar-Akun', 'Sync P2P WebRTC + QR', 'Keypad Kalkulator', 'Ikon Target & 45+ Ikon', 'Changelog'],
+    changes: [
+      {
+        type: 'added',
+        title: 'Sync Langsung HP ↔ Laptop (P2P WebRTC + QR Code)',
+        description:
+          'Sinkronkan seluruh data akun, transaksi, anggaran, dan target langsung antar browser HP dan laptop secara terenkripsi E2E tanpa cloud dan tanpa repot kirim file backup manual (/app/sync).',
+      },
+      {
+        type: 'added',
+        title: 'Keypad Kalkulator Nominal ala GoPay (Opsional di Pengaturan)',
+        description:
+          'Input nominal kini dilengkapi keypad kalkulator khusus (+, −, ×, ÷, 000, serta tombol cepat +10rb/+50rb/+100rb) yang nyaman di HP dan dapat diaktifkan/nonaktifkan kapan saja lewat Pengaturan.',
+      },
+      {
+        type: 'added',
+        title: 'Manajemen Akun & Dompet (/app/accounts)',
+        description:
+          'Tambah, ubah, arsipkan, atau hapus aman akun Bank, E-Wallet, Tunai, Kartu Kredit, dan Investasi lengkap dengan preset bank/e-wallet Indonesia dan saldo awal per akun.',
+      },
+      {
+        type: 'added',
+        title: 'Transfer Antar-Akun dengan Biaya Admin',
+        description:
+          'Pindahkan saldo antar-akun (mis. BSI ke GoPay atau Dana) tanpa memengaruhi total pemasukan atau pengeluaran. Biaya admin opsional tercatat terpisah pada saldo bersih.',
+      },
+      {
+        type: 'added',
+        title: 'Halaman Riwayat Pembaruan (Changelog)',
+        description:
+          'Lihat catatan rilis, fitur baru, peningkatan, dan perbaikan aplikasi langsung dari dalam Finora (/app/changelog).',
+      },
+      {
+        type: 'improved',
+        title: '45+ Pilihan Ikon, Pemilih Ikon Target & Pengaturan Lebih Rapi',
+        description:
+          'Menambahkan puluhan ikon baru untuk kategori, akun, dan target keuangan. Halaman Target kini memiliki menu pemilihan & edit ikon/warna, serta halaman Pengaturan ditata ulang lebih ringkas dan terstruktur.',
+      },
+      {
+        type: 'improved',
+        title: 'Migrasi Otomatis FinoraDB v1 → v2 & Backup v1',
+        description:
+          'Transaksi dan jadwal berulang lama otomatis dipetakan ke akun bawaan (Tunai, Rekening Bank, E-Wallet) berdasarkan metode pembayarannya. Berkas Backup JSON v1 lama tetap bisa dipulihkan dengan migrasi otomatis.',
+      },
+      {
+        type: 'improved',
+        title: 'Integrasi Akun di Dashboard, Transaksi, Berulang & Ekspor CSV',
+        description:
+          'Dashboard menampilkan ringkasan saldo per akun aktif, form transaksi dan jadwal berulang terhubung ke pilihan akun, daftar transaksi dapat difilter per akun, dan ekspor CSV menyertakan kolom Akun.',
+      },
+      {
+        type: 'fixed',
+        title: 'Perbaikan Aset & Manifest PWA',
+        description:
+          'Menambahkan ikon vektor SVG tajam, perbaikan apple-touch-icon & og-image, shortcut aplikasi di manifest PWA, serta pembaruan Service Worker cache v1.1.0 untuk rute akun dan changelog.',
+      },
+    ],
+  },
+  {
+    version: '1.0.0',
+    date: '2026-11-15',
+    title: 'Rilis Perdana Finora — Local-First Personal Finance',
+    summary:
+      'Peluncuran awal Finora sebagai aplikasi manajemen keuangan pribadi 100% lokal di perangkat tanpa backend dan tanpa pelacakan.',
+    highlights: ['IndexedDB Lokal', 'Anggaran & Target', 'Backup SHA-256', 'PWA Offline'],
+    changes: [
+      {
+        type: 'added',
+        title: 'Dashboard & Pencatatan Transaksi Lengkap',
+        description:
+          'Ringkasan Saldo Tersedia, Saldo Bersih, arus kas bulanan, grafik tren 6 bulan, serta pencatatan pemasukan dan pengeluaran IDR integer presisi penuh.',
+      },
+      {
+        type: 'added',
+        title: 'Anggaran Bulanan, Target Tabungan & Transaksi Berulang',
+        description:
+          'Pantau batas pengeluaran per kategori dengan ambang peringatan, kelola target tabungan anti-double counting, dan otomatiskan transaksi rutin harian/mingguan/bulanan/tahunan.',
+      },
+      {
+        type: 'added',
+        title: 'Analitik, Laporan Cetak/CSV & Backup SHA-256',
+        description:
+          'Grafik komposisi kategori, wawasan lokal deterministik, ekspor CSV aman anti-formula injection, cetak PDF, serta backup & restore JSON terverifikasi SHA-256.',
+      },
+    ],
+  },
+] as const;

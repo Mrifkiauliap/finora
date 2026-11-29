@@ -56,7 +56,7 @@ export default function PrivacyPage() {
           </h2>
           <ul className="list-disc list-inside space-y-1.5">
             <li>
-              Penyimpanan browser bersifat terikat pada perangkat dan browser tempat Anda mencatat; tidak ada sinkronisasi otomatis antar perangkat.
+              Penyimpanan browser bersifat lokal di perangkat yang sedang dipakai; tidak ada sinkronisasi cloud otomatis, namun Anda dapat menyinkronkan data langsung antar HP &amp; laptop secara terenkripsi P2P lewat menu <strong className="text-[var(--text-primary)]">Sync P2P</strong> atau lewat file <strong className="text-[var(--text-primary)]">Backup &amp; Restore</strong>.
             </li>
             <li>
               Penyimpanan browser dan file cadangan yang Anda unduh tidak otomatis dienkripsi dengan kata sandi, sehingga simpanlah file cadangan Anda di folder pribadi yang aman.

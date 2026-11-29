@@ -23,6 +23,8 @@ import type {
   TransactionType,
 } from '@/db/types';
 import {
+  ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD,
+  ACCOUNT_TYPE_LABELS,
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   RECURRING_FREQUENCY_LABELS,
@@ -53,6 +55,7 @@ export default function RecurringPage() {
   const [rType, setRType] = React.useState<TransactionType>('expense');
   const [rAmount, setRAmount] = React.useState<number | null>(null);
   const [rCategoryId, setRCategoryId] = React.useState('');
+  const [rAccountId, setRAccountId] = React.useState('');
   const [rPayment, setRPayment] = React.useState<PaymentMethod>('bank_transfer');
   const [rFreq, setRFreq] = React.useState<RecurringFrequency>('monthly');
   const [rInterval, setRInterval] = React.useState<number>(1);
@@ -71,6 +74,7 @@ export default function RecurringPage() {
 
   const ruleCount = useLiveQuery(() => db.recurringTransactions.count(), [], 0);
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
+  const accounts = useLiveQuery(() => db.accounts.toArray(), [], []);
 
   const rulesState = useLiveQuery(async () => {
     if (!bootstrapReady) return null;
@@ -84,12 +88,28 @@ export default function RecurringPage() {
       .sort((a, b) => a.sortOrder - b.sortOrder);
   }, [categories, rType]);
 
+  const availableAccounts = React.useMemo(() => {
+    return accounts
+      .filter((a) => !a.isArchived || (editingRule && editingRule.accountId === a.id))
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'id-ID'));
+  }, [accounts, editingRule]);
+
   React.useEffect(() => {
     if (activeCategoriesForType.length === 0) return;
     if (!activeCategoriesForType.some((c) => c.id === rCategoryId)) {
       setRCategoryId(activeCategoriesForType[0]?.id ?? '');
     }
   }, [activeCategoriesForType, rCategoryId]);
+
+  React.useEffect(() => {
+    if (availableAccounts.length === 0) return;
+    if (!availableAccounts.some((a) => a.id === rAccountId)) {
+      const first = availableAccounts[0];
+      if (first) {
+        setRAccountId(first.id);
+      }
+    }
+  }, [availableAccounts, rAccountId]);
 
   const previewDates = React.useMemo(() => {
     if (!isValidCalendarDate(rStartDate)) return [];
@@ -119,7 +139,11 @@ export default function RecurringPage() {
     setRType('expense');
     setRAmount(null);
     setRCategoryId('');
-    setRPayment('bank_transfer');
+    const defaultAcc = availableAccounts[0];
+    setRAccountId(defaultAcc?.id ?? '');
+    setRPayment(
+      defaultAcc ? ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD[defaultAcc.type] : 'bank_transfer'
+    );
     setRFreq('monthly');
     setRInterval(1);
     setRStartDate(getLocalToday());
@@ -134,6 +158,7 @@ export default function RecurringPage() {
     setRType(r.type);
     setRAmount(r.amount);
     setRCategoryId(r.categoryId);
+    setRAccountId(r.accountId);
     setRPayment(r.paymentMethod);
     setRFreq(r.frequency);
     setRInterval(r.interval);
@@ -151,12 +176,17 @@ export default function RecurringPage() {
       setFormErr('Nominal harus lebih dari Rp 0.');
       return;
     }
+    if (!rAccountId) {
+      setFormErr('Pilih akun untuk transaksi berulang.');
+      return;
+    }
 
     setSaving(true);
     const payload = {
       type: rType,
       amount: rAmount,
       categoryId: rCategoryId,
+      accountId: rAccountId,
       note: rNote.trim(),
       paymentMethod: rPayment,
       frequency: rFreq,
@@ -324,7 +354,9 @@ export default function RecurringPage() {
               </div>
 
               <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                <span>{PAYMENT_METHOD_LABELS[rule.paymentMethod]}</span>
+                <span>
+                  {rule.accountName} • {PAYMENT_METHOD_LABELS[rule.paymentMethod]}
+                </span>
                 <div className="flex items-center gap-1">
                   <Button
                     size="icon"
@@ -396,6 +428,33 @@ export default function RecurringPage() {
               onChange={setRAmount}
               required
             />
+
+            <div className="space-y-1.5">
+              <label htmlFor="rec-acc" className="block text-sm font-medium">
+                Akun / Dompet
+              </label>
+              <NativeSelect
+                id="rec-acc"
+                value={rAccountId}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setRAccountId(nextId);
+                  if (!editingRule) {
+                    const chosen = availableAccounts.find((a) => a.id === nextId);
+                    if (chosen) {
+                      setRPayment(ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD[chosen.type]);
+                    }
+                  }
+                }}
+              >
+                {availableAccounts.map((acc) => (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.name} ({ACCOUNT_TYPE_LABELS[acc.type]})
+                    {acc.isArchived ? ' (Arsip)' : ''}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">

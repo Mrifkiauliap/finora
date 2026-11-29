@@ -9,6 +9,7 @@ export const UpdateSettingsSchema = z
     firstDayOfWeek: z.union([z.literal(0), z.literal(1)]).optional(),
     defaultWarningThresholdPct: WarningThresholdSchema.optional(),
     showBalancesMasked: z.boolean().optional(),
+    useCalculatorKeypad: z.boolean().optional(),
   })
   .strict();
 
@@ -21,6 +22,7 @@ export const AppSettingsRecordSchema = z
     firstDayOfWeek: z.union([z.literal(0), z.literal(1)]),
     defaultWarningThresholdPct: WarningThresholdSchema,
     showBalancesMasked: z.boolean(),
+    useCalculatorKeypad: z.boolean().optional(),
     lastBackupAt: IsoUtcDatetimeSchema.nullable(),
     onboardingCompleted: z.boolean(),
     schemaMetaVersion: z.number().int().min(1),

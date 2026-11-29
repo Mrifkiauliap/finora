@@ -35,9 +35,9 @@ export const metadata: Metadata = {
 const CORE_FEATURES = [
   {
     icon: Wallet,
-    title: 'Catat Transaksi Hitungan Detik',
+    title: 'Multi-Akun & Catat Hitungan Detik',
     description:
-      'Rekam pemasukan dan pengeluaran harian dengan rapi, cari riwayat transaksi seketika, dan saring berdasarkan tanggal, kategori, atau metode bayar.',
+      'Kelola saldo tiap rekening Bank (BSI, Jago, BCA, dll.), E-Wallet (GoPay, Dana), hingga Tunai, lengkap dengan transfer antar-akun dan keypad kalkulator cepat di ponsel.',
   },
   {
     icon: PieChart,
@@ -65,9 +65,9 @@ const CORE_FEATURES = [
   },
   {
     icon: DatabaseBackup,
-    title: 'Cadangkan & Pindahkan Data',
+    title: 'Sync P2P & Cadangkan Data',
     description:
-      'Simpan file cadangan seluruh catatan Anda ke perangkat kapan saja dan pulihkan dengan pratinjau yang aman saat berpindah ponsel atau browser.',
+      'Sinkronkan data langsung antar HP dan laptop via QR Code (WebRTC terenkripsi tanpa cloud), atau simpan cadangan JSON SHA-256 kapan saja.',
   },
 ] as const;
 
@@ -88,9 +88,9 @@ const FAQ_ITEMS: FaqItem[] = [
       'Ya. Setelah pertama kali dibuka, Finora tetap bisa diakses dan digunakan penuh meskipun sinyal sedang lemah atau perangkat dalam mode offline.',
   },
   {
-    question: 'Bagaimana jika saya berganti ponsel atau ingin pindah browser?',
+    question: 'Bagaimana jika saya berganti ponsel atau ingin melihat data HP di laptop?',
     answer:
-      'Anda dapat mengunduh file cadangan lewat menu Pengaturan → Backup & Restore, lalu mengunggahnya kembali di perangkat atau browser baru dengan pratinjau sebelum data digabung atau diganti.',
+      'Anda bisa memakai menu Sync P2P untuk mengirim data langsung dari HP ke laptop lewat scan QR Code (WebRTC terenkripsi tanpa server), atau mengunduh file cadangan lewat Pengaturan → Backup & Restore.',
   },
   {
     question: 'Apa bedanya Saldo Bersih dan Saldo Tersedia di Finora?',

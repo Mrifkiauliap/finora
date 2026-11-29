@@ -18,6 +18,7 @@ import { CategoryIcon } from '@/components/shared/CategoryIcon';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { CurrencyInput } from '@/components/shared/CurrencyInput';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { IconColorPicker } from '@/components/shared/IconColorPicker';
 import { KpiSummaryCard } from '@/components/shared/KpiSummaryCard';
 import { MoneyText } from '@/components/shared/MoneyText';
 import { Badge } from '@/components/ui/Badge';
@@ -485,6 +486,15 @@ export default function GoalsPage() {
                 onChange={(e) => setGDeadline(e.target.value)}
               />
             </div>
+
+            <IconColorPicker
+              icons={CATEGORY_ICONS}
+              selectedIcon={gIcon}
+              onSelectIcon={(ic) => setGIcon(ic as CategoryIconKey)}
+              selectedColor={gColor}
+              onSelectColor={setGColor}
+              previewLabel={gName.trim() || 'Target Keuangan'}
+            />
 
             {editingGoal ? (
               <div className="space-y-1.5">

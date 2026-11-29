@@ -1,12 +1,14 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertTriangle,
   CheckCircle2,
   Download,
   FileJson,
+  RefreshCw,
   ShieldCheck,
   Upload,
 } from 'lucide-react';
@@ -42,14 +44,16 @@ export default function BackupRestorePage() {
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const localCounts = useLiveQuery(async () => {
-    const [tx, cat, bdg, goal, rec] = await Promise.all([
+    const [acc, trf, tx, cat, bdg, goal, rec] = await Promise.all([
+      db.accounts.count(),
+      db.accountTransfers.count(),
       db.transactions.count(),
       db.categories.count(),
       db.budgets.count(),
       db.financialGoals.count(),
       db.recurringTransactions.count(),
     ]);
-    return { tx, cat, bdg, goal, rec };
+    return { acc, trf, tx, cat, bdg, goal, rec };
   }, []);
 
   const handleExport = async () => {
@@ -133,17 +137,25 @@ export default function BackupRestorePage() {
           <div>
             <CardTitle>Ekspor Cadangan Data (Backup JSON)</CardTitle>
             <p className="text-xs text-[var(--text-secondary)] mt-1">
-              Mengemas seluruh 7 tabel FinoraDB lengkap dengan verifikasi integritas SHA-256.
+              Mengemas seluruh 9 tabel FinoraDB (termasuk Akun & Transfer) lengkap dengan verifikasi integritas SHA-256.
             </p>
           </div>
-          <Badge tone="accent">Format v1</Badge>
+          <Badge tone="accent">Format v2</Badge>
         </CardHeader>
 
         <div className="space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-center">
+            <div className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-3">
+              <p className="text-xs text-[var(--text-secondary)]">Akun</p>
+              <p className="text-base font-bold tabular-nums mt-0.5">{localCounts?.acc ?? 0}</p>
+            </div>
             <div className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-3">
               <p className="text-xs text-[var(--text-secondary)]">Transaksi</p>
               <p className="text-base font-bold tabular-nums mt-0.5">{localCounts?.tx ?? 0}</p>
+            </div>
+            <div className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-3">
+              <p className="text-xs text-[var(--text-secondary)]">Transfer</p>
+              <p className="text-base font-bold tabular-nums mt-0.5">{localCounts?.trf ?? 0}</p>
             </div>
             <div className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-3">
               <p className="text-xs text-[var(--text-secondary)]">Kategori</p>
@@ -154,12 +166,10 @@ export default function BackupRestorePage() {
               <p className="text-base font-bold tabular-nums mt-0.5">{localCounts?.bdg ?? 0}</p>
             </div>
             <div className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-3">
-              <p className="text-xs text-[var(--text-secondary)]">Target</p>
-              <p className="text-base font-bold tabular-nums mt-0.5">{localCounts?.goal ?? 0}</p>
-            </div>
-            <div className="col-span-2 sm:col-span-1 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-3">
-              <p className="text-xs text-[var(--text-secondary)]">Berulang</p>
-              <p className="text-base font-bold tabular-nums mt-0.5">{localCounts?.rec ?? 0}</p>
+              <p className="text-xs text-[var(--text-secondary)]">Target / Rutin</p>
+              <p className="text-base font-bold tabular-nums mt-0.5">
+                {localCounts?.goal ?? 0} / {localCounts?.rec ?? 0}
+              </p>
             </div>
           </div>
 
@@ -249,10 +259,21 @@ export default function BackupRestorePage() {
                   <CheckCircle2 className="w-5 h-5" />
                   <span>Pratinjau Backup Valid & Checksum SHA-256 Terverifikasi</span>
                 </div>
-                <Badge tone="accent">Skema v{preview.dbSchemaVersion}</Badge>
+                <div className="flex items-center gap-1.5">
+                  {preview.migratedFromV1 ? (
+                    <Badge tone="warning">Migrasi Otomatis v1 → v2</Badge>
+                  ) : null}
+                  <Badge tone="accent">Skema v{preview.dbSchemaVersion}</Badge>
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                <div className="p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+                  <span className="text-[var(--text-secondary)]">Akun / Transfer</span>
+                  <p className="text-sm font-bold tabular-nums mt-0.5">
+                    {preview.counts.accounts} / {preview.counts.accountTransfers}
+                  </p>
+                </div>
                 <div className="p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
                   <span className="text-[var(--text-secondary)]">Transaksi</span>
                   <p className="text-sm font-bold tabular-nums mt-0.5">
@@ -271,7 +292,7 @@ export default function BackupRestorePage() {
                     {preview.counts.budgets}
                   </p>
                 </div>
-                <div className="p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+                <div className="col-span-2 sm:col-span-1 p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
                   <span className="text-[var(--text-secondary)]">Target / Berulang</span>
                   <p className="text-sm font-bold tabular-nums mt-0.5">
                     {preview.counts.financialGoals} / {preview.counts.recurringTransactions}
@@ -392,13 +413,23 @@ export default function BackupRestorePage() {
         </div>
       </Card>
 
-      {/* Privacy Notice */}
-      <Card className="p-4 flex items-start gap-3">
-        <ShieldCheck className="w-5 h-5 text-[var(--accent-primary)] shrink-0 mt-0.5" aria-hidden="true" />
-        <p className="text-xs text-[var(--text-secondary)]">
-          <strong className="text-[var(--text-primary)]">Catatan Keamanan Berkas:</strong>{' '}
-          Checksum SHA-256 memverifikasi keutuhan berkas dari kerusakan, bukan mengenkripsi isi file. Simpan berkas backup `.json` di folder pribadi yang aman.
-        </p>
+      {/* Privacy Notice & P2P Sync Shortcut */}
+      <Card className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <ShieldCheck className="w-5 h-5 text-[var(--accent-primary)] shrink-0 mt-0.5" aria-hidden="true" />
+          <p className="text-xs text-[var(--text-secondary)]">
+            <strong className="text-[var(--text-primary)]">Catatan Keamanan Berkas:</strong>{' '}
+            Checksum SHA-256 memverifikasi keutuhan berkas dari kerusakan, bukan mengenkripsi isi file. Simpan berkas backup `.json` di folder pribadi yang aman, atau gunakan{' '}
+            <strong className="text-[var(--text-primary)]">Sync P2P</strong> untuk transfer langsung HP ↔ Laptop tanpa file.
+          </p>
+        </div>
+        <Link
+          href="/app/sync"
+          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface)] shrink-0 self-start sm:self-auto"
+        >
+          <RefreshCw className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+          Buka Sync P2P
+        </Link>
       </Card>
 
       <TypedConfirmDialog

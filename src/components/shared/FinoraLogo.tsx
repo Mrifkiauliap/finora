@@ -10,7 +10,7 @@ export function FinoraLogo({
 }) {
   return (
     <Image
-      src="/icons/icon-192x192.png"
+      src="/icons/icon.svg"
       alt="Logo Finora"
       width={size}
       height={size}

@@ -23,7 +23,11 @@ import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Input, NativeSelect } from '@/components/ui/Input';
 import { db } from '@/db/database';
 import type { PaymentMethod, TransactionType, TransactionView } from '@/db/types';
-import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from '@/domain/constants';
+import {
+  ACCOUNT_TYPE_LABELS,
+  PAYMENT_METHODS,
+  PAYMENT_METHOD_LABELS,
+} from '@/domain/constants';
 import {
   formatIndonesianDate,
   getLocalMonth,
@@ -45,6 +49,7 @@ export default function TransactionsPage() {
   const [endDate, setEndDate] = React.useState(defaultBounds.endDate);
   const [typeFilter, setTypeFilter] = React.useState<TransactionType | 'all'>('all');
   const [categoryFilter, setCategoryFilter] = React.useState<string>('all');
+  const [accountFilter, setAccountFilter] = React.useState<string>('all');
   const [paymentFilter, setPaymentFilter] = React.useState<PaymentMethod | 'all'>('all');
   const [sortBy, setSortBy] = React.useState<'date' | 'amount'>('date');
   const [sortDir, setSortDir] = React.useState<'desc' | 'asc'>('desc');
@@ -64,6 +69,7 @@ export default function TransactionsPage() {
   }, [searchInput]);
 
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
+  const accounts = useLiveQuery(() => db.accounts.toArray(), [], []);
   const totalDbCount = useLiveQuery(() => db.transactions.count(), [], 0);
 
   const queryState = useLiveQuery(async (): Promise<{
@@ -77,6 +83,7 @@ export default function TransactionsPage() {
       endDate: endDate || undefined,
       type: typeFilter,
       categoryId: categoryFilter,
+      accountId: accountFilter,
       paymentMethod: paymentFilter,
       search: debouncedSearch,
       sortBy,
@@ -92,6 +99,7 @@ export default function TransactionsPage() {
     endDate,
     typeFilter,
     categoryFilter,
+    accountFilter,
     paymentFilter,
     debouncedSearch,
     sortBy,
@@ -107,6 +115,7 @@ export default function TransactionsPage() {
     setEndDate(defaultBounds.endDate);
     setTypeFilter('all');
     setCategoryFilter('all');
+    setAccountFilter('all');
     setPaymentFilter('all');
     setSortBy('date');
     setSortDir('desc');
@@ -129,6 +138,7 @@ export default function TransactionsPage() {
   const activeFilterCount =
     (typeFilter !== 'all' ? 1 : 0) +
     (categoryFilter !== 'all' ? 1 : 0) +
+    (accountFilter !== 'all' ? 1 : 0) +
     (paymentFilter !== 'all' ? 1 : 0) +
     (startDate !== defaultBounds.startDate || endDate !== defaultBounds.endDate ? 1 : 0);
 
@@ -137,7 +147,7 @@ export default function TransactionsPage() {
   const totalPages = result ? Math.max(1, Math.ceil(result.totalCount / pageSize)) : 1;
 
   const filterControls = (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
       <div>
         <label htmlFor="flt-start" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
           Dari Tanggal
@@ -181,6 +191,26 @@ export default function TransactionsPage() {
           <option value="all">Semua Tipe</option>
           <option value="expense">Pengeluaran</option>
           <option value="income">Pemasukan</option>
+        </NativeSelect>
+      </div>
+      <div>
+        <label htmlFor="flt-acc" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+          Akun
+        </label>
+        <NativeSelect
+          id="flt-acc"
+          value={accountFilter}
+          onChange={(e) => {
+            setAccountFilter(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="all">Semua Akun</option>
+          {accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name} ({ACCOUNT_TYPE_LABELS[a.type]})
+            </option>
+          ))}
         </NativeSelect>
       </div>
       <div>
@@ -236,8 +266,8 @@ export default function TransactionsPage() {
             aria-hidden="true"
           />
           <Input
-            aria-label="Cari catatan atau nama kategori"
-            placeholder="Cari catatan atau kategori..."
+            aria-label="Cari catatan, akun, atau nama kategori"
+            placeholder="Cari catatan, akun, atau kategori..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             className="pl-10"
@@ -366,6 +396,7 @@ export default function TransactionsPage() {
                   <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-secondary)]">
                     <th className="py-3.5 px-4">Tanggal</th>
                     <th className="py-3.5 px-4">Kategori</th>
+                    <th className="py-3.5 px-4">Akun</th>
                     <th className="py-3.5 px-4">Catatan</th>
                     <th className="py-3.5 px-4">Metode</th>
                     <th className="py-3.5 px-4 text-right">Nominal</th>
@@ -389,6 +420,16 @@ export default function TransactionsPage() {
                           isArchived={tx.categoryArchived}
                           size="sm"
                         />
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap text-xs font-medium text-[var(--text-primary)]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: tx.accountColor }}
+                            aria-hidden="true"
+                          />
+                          {tx.accountName}
+                        </span>
                       </td>
                       <td className="py-3.5 px-4 max-w-xs truncate text-[var(--text-secondary)]">
                         {tx.note || '—'}
@@ -444,7 +485,8 @@ export default function TransactionsPage() {
                       size="sm"
                     />
                     <p className="text-xs text-[var(--text-secondary)] mt-1.5">
-                      {formatIndonesianDate(tx.date)} • {PAYMENT_METHOD_LABELS[tx.paymentMethod]}
+                      {formatIndonesianDate(tx.date)} • {tx.accountName} •{' '}
+                      {PAYMENT_METHOD_LABELS[tx.paymentMethod]}
                     </p>
                     {tx.note ? (
                       <p className="text-xs text-[var(--text-primary)] mt-1 break-words">

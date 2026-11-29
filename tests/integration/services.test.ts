@@ -72,6 +72,7 @@ describe('Finora Service Layer Integration (fake-indexeddb)', () => {
         type: 'income',
         amount: 5_000_000,
         categoryId: 'cat-sys-salary',
+        accountId: 'acc-sys-bank',
         date: '2026-11-01',
         note: 'Gaji Nov',
         paymentMethod: 'bank_transfer',
@@ -85,6 +86,7 @@ describe('Finora Service Layer Integration (fake-indexeddb)', () => {
         type: 'expense',
         amount: 2_000_000,
         categoryId: 'cat-sys-food',
+        accountId: 'acc-sys-ewallet',
         date: '2026-11-10',
         note: 'Belanja makan',
         paymentMethod: 'e_wallet',
@@ -124,6 +126,7 @@ describe('Finora Service Layer Integration (fake-indexeddb)', () => {
         type: 'income',
         amount: 100_000,
         categoryId: 'cat-sys-food',
+        accountId: 'acc-sys-cash',
         date: '2026-11-10',
         note: 'Ubah tipe',
         paymentMethod: 'cash',
@@ -138,6 +141,7 @@ describe('Finora Service Layer Integration (fake-indexeddb)', () => {
         type: 'expense',
         amount: 1_500_000,
         categoryId: 'cat-sys-food',
+        accountId: 'acc-sys-ewallet',
         date: '2026-11-10',
         note: 'Koreksi',
         paymentMethod: 'e_wallet',
@@ -160,6 +164,7 @@ describe('Finora Service Layer Integration (fake-indexeddb)', () => {
         type: 'expense',
         amount: 32_000,
         categoryId: 'cat-sys-food',
+        accountId: 'acc-sys-ewallet',
         date: '2026-11-05',
         note: 'Kopi susu gula aren',
         paymentMethod: 'e_wallet',
@@ -171,6 +176,7 @@ describe('Finora Service Layer Integration (fake-indexeddb)', () => {
         type: 'expense',
         amount: 50_000,
         categoryId: 'cat-sys-transport',
+        accountId: 'acc-sys-cash',
         date: '2026-11-06',
         note: 'Ojek online',
         paymentMethod: 'cash',
@@ -227,6 +233,7 @@ describe('Finora Service Layer Integration (fake-indexeddb)', () => {
         type: 'expense',
         amount: 45_000,
         categoryId: c1.data.id,
+        accountId: 'acc-sys-cash',
         date: '2026-11-15',
         note: 'Espresso',
         paymentMethod: 'cash',
@@ -306,6 +313,7 @@ describe('Finora Service Layer Integration (fake-indexeddb)', () => {
         type: 'income',
         amount: 5_000_000,
         categoryId: 'cat-sys-salary',
+        accountId: 'acc-sys-bank',
         date: '2026-11-01',
         note: 'Gaji',
         paymentMethod: 'bank_transfer',
@@ -317,6 +325,7 @@ describe('Finora Service Layer Integration (fake-indexeddb)', () => {
         type: 'expense',
         amount: 1_000_000,
         categoryId: 'cat-sys-bills',
+        accountId: 'acc-sys-bank',
         date: '2026-11-03',
         note: 'Listrik',
         paymentMethod: 'bank_transfer',
@@ -370,6 +379,7 @@ describe('Finora Service Layer Integration (fake-indexeddb)', () => {
         type: 'expense',
         amount: 1_000_000,
         categoryId: 'cat-sys-bills',
+        accountId: 'acc-sys-bank',
         note: 'Kos',
         paymentMethod: 'bank_transfer',
         frequency: 'monthly',
@@ -397,6 +407,7 @@ describe('Finora Service Layer Integration (fake-indexeddb)', () => {
         type: 'expense',
         amount: 10_000,
         categoryId: 'cat-sys-food',
+        accountId: 'acc-sys-cash',
         note: 'Sarapan',
         paymentMethod: 'cash',
         frequency: 'daily',
@@ -421,6 +432,7 @@ describe('Finora Service Layer Integration (fake-indexeddb)', () => {
         type: 'income',
         amount: 3_000_000,
         categoryId: 'cat-sys-salary',
+        accountId: 'acc-sys-bank',
         date: '2026-11-01',
         note: 'Gaji',
         paymentMethod: 'bank_transfer',
@@ -526,6 +538,7 @@ describe('Finora Service Layer Integration (fake-indexeddb)', () => {
       type: i % 5 === 0 ? ('income' as const) : ('expense' as const),
       amount: 25_000 + (i % 100) * 1000,
       categoryId: i % 5 === 0 ? 'cat-sys-salary' : 'cat-sys-food',
+      accountId: 'acc-sys-cash',
       date: `2026-${String((i % 11) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`,
       note: `Tx ${i}`,
       paymentMethod: 'cash' as const,
@@ -560,9 +573,9 @@ describe('Finora Service Layer Integration (fake-indexeddb)', () => {
     expect(dash.ok).toBe(true);
     if (!dash.ok) return;
 
-    expect(dash.data.netBalance).toBe(17_450_000);
+    expect(dash.data.netBalance).toBe(25_450_000);
     expect(dash.data.totalAllocatedSavings).toBe(9_500_000);
-    expect(dash.data.availableBalance).toBe(7_950_000);
+    expect(dash.data.availableBalance).toBe(15_950_000);
     expect(dash.data.monthlyIncome).toBe(11_250_000);
     expect(dash.data.monthlyExpense).toBe(4_820_000);
     expect(dash.data.budgetAlerts.some((b) => b.status === 'exceeded')).toBe(true);

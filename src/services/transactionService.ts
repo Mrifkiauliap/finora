@@ -27,6 +27,7 @@ export interface TransactionFilterInput {
   endDate?: string;
   type?: TransactionType | 'all';
   categoryId?: string | 'all';
+  accountId?: string | 'all';
   paymentMethod?: PaymentMethod | 'all';
   search?: string;
   sortBy?: 'date' | 'amount';
@@ -58,10 +59,15 @@ export async function createTransaction(
   try {
     const created = await database.transaction(
       'rw',
+      database.accounts,
       database.categories,
       database.transactions,
       async () => {
-        const category = await database.categories.get(data.categoryId);
+        const [category, account] = await Promise.all([
+          database.categories.get(data.categoryId),
+          database.accounts.get(data.accountId),
+        ]);
+
         if (!category) {
           throw new ServiceDomainError({
             code: 'NOT_FOUND',
@@ -84,12 +90,28 @@ export async function createTransaction(
           });
         }
 
+        if (!account) {
+          throw new ServiceDomainError({
+            code: 'NOT_FOUND',
+            message: 'Akun yang dipilih tidak ditemukan.',
+            fieldErrors: { accountId: ['Akun tidak ditemukan.'] },
+          });
+        }
+        if (account.isArchived) {
+          throw new ServiceDomainError({
+            code: 'BUSINESS_RULE_VIOLATION',
+            message: 'Akun yang sudah diarsipkan tidak dapat dipakai untuk transaksi baru.',
+            fieldErrors: { accountId: ['Akun sudah diarsipkan.'] },
+          });
+        }
+
         const nowIso = new Date().toISOString();
         const record: TransactionRecord = {
           id: generateUuid(),
           type: data.type,
           amount: data.amount,
           categoryId: data.categoryId,
+          accountId: data.accountId,
           date: data.date,
           note: data.note,
           paymentMethod: data.paymentMethod,
@@ -124,6 +146,7 @@ export async function updateTransaction(
   try {
     const updated = await database.transaction(
       'rw',
+      database.accounts,
       database.categories,
       database.transactions,
       async () => {
@@ -135,7 +158,11 @@ export async function updateTransaction(
           });
         }
 
-        const category = await database.categories.get(data.categoryId);
+        const [category, account] = await Promise.all([
+          database.categories.get(data.categoryId),
+          database.accounts.get(data.accountId),
+        ]);
+
         if (!category) {
           throw new ServiceDomainError({
             code: 'NOT_FOUND',
@@ -159,11 +186,27 @@ export async function updateTransaction(
           });
         }
 
+        if (!account) {
+          throw new ServiceDomainError({
+            code: 'NOT_FOUND',
+            message: 'Akun yang dipilih tidak ditemukan.',
+            fieldErrors: { accountId: ['Akun tidak ditemukan.'] },
+          });
+        }
+        if (account.isArchived && data.accountId !== existing.accountId) {
+          throw new ServiceDomainError({
+            code: 'BUSINESS_RULE_VIOLATION',
+            message: 'Akun yang diarsipkan tidak dapat dipilih sebagai akun baru.',
+            fieldErrors: { accountId: ['Akun sudah diarsipkan.'] },
+          });
+        }
+
         const nextRecord: TransactionRecord = {
           ...existing,
           type: data.type,
           amount: data.amount,
           categoryId: data.categoryId,
+          accountId: data.accountId,
           date: data.date,
           note: data.note,
           paymentMethod: data.paymentMethod,
@@ -206,13 +249,20 @@ export async function getTransactionById(
     if (!tx) {
       return err('NOT_FOUND', 'Transaksi tidak ditemukan.');
     }
-    const category = await database.categories.get(tx.categoryId);
+    const [category, account] = await Promise.all([
+      database.categories.get(tx.categoryId),
+      database.accounts.get(tx.accountId),
+    ]);
     return ok({
       ...tx,
       categoryName: category?.name ?? 'Lainnya',
       categoryIcon: category?.icon ?? 'tag',
       categoryColor: category?.color ?? '#94A3B8',
       categoryArchived: category?.isArchived ?? false,
+      accountName: account?.name ?? 'Akun Lainnya',
+      accountType: account?.type ?? 'other',
+      accountColor: account?.color ?? '#94A3B8',
+      accountArchived: account?.isArchived ?? false,
     });
   } catch (error) {
     return mapDexieError(error);
@@ -232,7 +282,7 @@ export async function queryTransactions(
   }
 
   try {
-    const [rawTxs, categories] = await Promise.all([
+    const [rawTxs, categories, accounts] = await Promise.all([
       filter.startDate && filter.endDate
         ? database.transactions
             .where('date')
@@ -240,9 +290,11 @@ export async function queryTransactions(
             .toArray()
         : database.transactions.toArray(),
       database.categories.toArray(),
+      database.accounts.toArray(),
     ]);
 
     const categoryMap = new Map(categories.map((c) => [c.id, c]));
+    const accountMap = new Map(accounts.map((a) => [a.id, a]));
     const searchLower = filter.search?.trim().toLowerCase() ?? '';
 
     const matched: TransactionView[] = [];
@@ -251,6 +303,9 @@ export async function queryTransactions(
       if (filter.endDate && tx.date > filter.endDate) continue;
       if (filter.type && filter.type !== 'all' && tx.type !== filter.type) continue;
       if (filter.categoryId && filter.categoryId !== 'all' && tx.categoryId !== filter.categoryId) {
+        continue;
+      }
+      if (filter.accountId && filter.accountId !== 'all' && tx.accountId !== filter.accountId) {
         continue;
       }
       if (
@@ -262,12 +317,15 @@ export async function queryTransactions(
       }
 
       const cat = categoryMap.get(tx.categoryId);
+      const acc = accountMap.get(tx.accountId);
       const categoryName = cat?.name ?? 'Lainnya';
+      const accountName = acc?.name ?? 'Akun Lainnya';
 
       if (searchLower) {
         const noteMatch = tx.note.toLowerCase().includes(searchLower);
         const catMatch = categoryName.toLowerCase().includes(searchLower);
-        if (!noteMatch && !catMatch) continue;
+        const accMatch = accountName.toLowerCase().includes(searchLower);
+        if (!noteMatch && !catMatch && !accMatch) continue;
       }
 
       matched.push({
@@ -276,6 +334,10 @@ export async function queryTransactions(
         categoryIcon: cat?.icon ?? 'tag',
         categoryColor: cat?.color ?? '#94A3B8',
         categoryArchived: cat?.isArchived ?? false,
+        accountName,
+        accountType: acc?.type ?? 'other',
+        accountColor: acc?.color ?? '#94A3B8',
+        accountArchived: acc?.isArchived ?? false,
       });
     }
 

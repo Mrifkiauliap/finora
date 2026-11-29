@@ -1,4 +1,6 @@
 import type {
+  AccountRecord,
+  AccountTransferRecord,
   BudgetStatus,
   FinancialGoalRecord,
   TransactionRecord,
@@ -10,6 +12,15 @@ export interface CashflowSummary {
   totalExpense: number;
   netCashflow: number;
   savingsRatePct: number | null;
+}
+
+export interface AccountBalanceMetrics {
+  currentBalance: number;
+  totalIncome: number;
+  totalExpense: number;
+  transferIn: number;
+  transferOut: number;
+  transactionCount: number;
 }
 
 export interface BudgetMetrics {
@@ -61,12 +72,76 @@ export function calculateCashflowSummary(
 }
 
 /**
- * RULE-004: Menghitung Saldo Bersih seluruh waktu.
+ * RULE-004 + Multi-Akun: Saldo Bersih = sum(initialBalance) + sum(income) - sum(expense) - sum(adminFee).
  */
 export function calculateNetBalance(
-  allTransactions: Pick<TransactionRecord, 'type' | 'amount'>[]
+  allTransactions: Pick<TransactionRecord, 'type' | 'amount'>[],
+  accounts: Pick<AccountRecord, 'initialBalance'>[] = [],
+  transfers: Pick<AccountTransferRecord, 'adminFee'>[] = []
 ): number {
-  return calculateCashflowSummary(allTransactions).netCashflow;
+  let initialTotal = 0;
+  for (const acc of accounts) {
+    initialTotal += acc.initialBalance;
+  }
+
+  let totalAdminFees = 0;
+  for (const tr of transfers) {
+    totalAdminFees += Math.max(0, tr.adminFee);
+  }
+
+  return initialTotal + calculateCashflowSummary(allTransactions).netCashflow - totalAdminFees;
+}
+
+/**
+ * Menghitung saldo real-time tiap akun dari saldo awal, transaksi, dan transfer antar-akun.
+ */
+export function calculateAccountBalances(
+  accounts: Pick<AccountRecord, 'id' | 'initialBalance'>[],
+  transactions: Pick<TransactionRecord, 'accountId' | 'type' | 'amount'>[],
+  transfers: Pick<AccountTransferRecord, 'fromAccountId' | 'toAccountId' | 'amount' | 'adminFee'>[] = []
+): Map<string, AccountBalanceMetrics> {
+  const result = new Map<string, AccountBalanceMetrics>();
+
+  for (const acc of accounts) {
+    result.set(acc.id, {
+      currentBalance: acc.initialBalance,
+      totalIncome: 0,
+      totalExpense: 0,
+      transferIn: 0,
+      transferOut: 0,
+      transactionCount: 0,
+    });
+  }
+
+  for (const tx of transactions) {
+    const metrics = result.get(tx.accountId);
+    if (!metrics) continue;
+    metrics.transactionCount += 1;
+    if (tx.type === 'income') {
+      metrics.totalIncome += tx.amount;
+      metrics.currentBalance += tx.amount;
+    } else {
+      metrics.totalExpense += tx.amount;
+      metrics.currentBalance -= tx.amount;
+    }
+  }
+
+  for (const tr of transfers) {
+    const fromMetrics = result.get(tr.fromAccountId);
+    if (fromMetrics) {
+      const totalDebit = tr.amount + Math.max(0, tr.adminFee);
+      fromMetrics.transferOut += totalDebit;
+      fromMetrics.currentBalance -= totalDebit;
+    }
+
+    const toMetrics = result.get(tr.toAccountId);
+    if (toMetrics) {
+      toMetrics.transferIn += tr.amount;
+      toMetrics.currentBalance += tr.amount;
+    }
+  }
+
+  return result;
 }
 
 /**

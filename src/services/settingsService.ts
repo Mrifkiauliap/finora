@@ -1,5 +1,9 @@
 import { db, type FinoraDatabase } from '@/db/database';
-import { buildDefaultAppSettings, buildSystemCategories } from '@/db/seed';
+import {
+  buildDefaultAccounts,
+  buildDefaultAppSettings,
+  buildSystemCategories,
+} from '@/db/seed';
 import type { AppSettingsRecord } from '@/db/types';
 import { UpdateSettingsSchema, type UpdateSettingsInput } from '@/schemas/settingsSchema';
 import { err, mapDexieError, mapZodError, ok, type ServiceResult } from './errors';
@@ -68,6 +72,8 @@ export async function factoryResetDatabase(
     await database.transaction(
       'rw',
       [
+        database.accounts,
+        database.accountTransfers,
         database.transactions,
         database.categories,
         database.budgets,
@@ -78,6 +84,8 @@ export async function factoryResetDatabase(
       ],
       async () => {
         await Promise.all([
+          database.accounts.clear(),
+          database.accountTransfers.clear(),
           database.transactions.clear(),
           database.categories.clear(),
           database.budgets.clear(),
@@ -89,6 +97,7 @@ export async function factoryResetDatabase(
 
         const nowIso = new Date().toISOString();
         await database.appSettings.put(buildDefaultAppSettings(nowIso));
+        await database.accounts.bulkPut(buildDefaultAccounts(nowIso));
         if (options.reseedDefaultCategories) {
           await database.categories.bulkPut(buildSystemCategories(nowIso));
         }

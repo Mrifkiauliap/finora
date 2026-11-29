@@ -21,6 +21,7 @@ interface AppContextValue {
   settings: AppSettingsRecord | undefined;
   resolvedTheme: 'dark' | 'light';
   isMasked: boolean;
+  useCalculatorKeypad: boolean;
   togglePrivacyMask: () => Promise<void>;
   setThemePreference: (theme: ThemePreference) => Promise<void>;
   showToast: (message: string, tone?: ToastTone) => void;
@@ -30,6 +31,10 @@ interface AppContextValue {
 }
 
 const AppContext = React.createContext<AppContextValue | null>(null);
+
+export function useOptionalAppContext(): AppContextValue | null {
+  return React.useContext(AppContext);
+}
 
 export function useAppContext(): AppContextValue {
   const ctx = React.useContext(AppContext);
@@ -119,6 +124,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     settings,
     resolvedTheme,
     isMasked: settings?.showBalancesMasked ?? false,
+    useCalculatorKeypad: settings?.useCalculatorKeypad ?? true,
     togglePrivacyMask,
     setThemePreference,
     showToast,

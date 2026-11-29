@@ -1,5 +1,10 @@
 import { DEFAULT_WARNING_THRESHOLD_PCT } from '@/domain/constants';
-import type { AppSettingsRecord, CategoryRecord } from './types';
+import type {
+  AccountRecord,
+  AppSettingsRecord,
+  CategoryRecord,
+  PaymentMethod,
+} from './types';
 
 export function buildDefaultAppSettings(nowIso: string): AppSettingsRecord {
   return {
@@ -10,11 +15,118 @@ export function buildDefaultAppSettings(nowIso: string): AppSettingsRecord {
     firstDayOfWeek: 1,
     defaultWarningThresholdPct: DEFAULT_WARNING_THRESHOLD_PCT,
     showBalancesMasked: false,
+    useCalculatorKeypad: true,
     lastBackupAt: null,
     onboardingCompleted: true,
-    schemaMetaVersion: 1,
+    schemaMetaVersion: 2,
     updatedAt: nowIso,
   };
+}
+
+export function buildDefaultAccounts(nowIso: string): AccountRecord[] {
+  return [
+    {
+      id: 'acc-sys-cash',
+      name: 'Tunai',
+      type: 'cash',
+      provider: 'Kas Tunai',
+      initialBalance: 0,
+      icon: 'wallet',
+      color: '#10B981',
+      note: 'Dompet uang tunai harian',
+      isSystem: true,
+      isArchived: false,
+      sortOrder: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'acc-sys-bank',
+      name: 'Rekening Bank',
+      type: 'bank',
+      provider: '',
+      initialBalance: 0,
+      icon: 'landmark',
+      color: '#38BDF8',
+      note: 'Rekening bank utama (dapat diubah namanya, mis. BSI / Bank Jago)',
+      isSystem: true,
+      isArchived: false,
+      sortOrder: 2,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'acc-sys-ewallet',
+      name: 'E-Wallet',
+      type: 'e_wallet',
+      provider: '',
+      initialBalance: 0,
+      icon: 'smartphone',
+      color: '#A78BFA',
+      note: 'Dompet digital (dapat diubah namanya, mis. GoPay / Dana)',
+      isSystem: true,
+      isArchived: false,
+      sortOrder: 3,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+}
+
+export function buildLegacyExtraAccount(
+  accountId: 'acc-sys-credit' | 'acc-sys-other',
+  nowIso: string
+): AccountRecord {
+  if (accountId === 'acc-sys-credit') {
+    return {
+      id: 'acc-sys-credit',
+      name: 'Kartu Kredit',
+      type: 'credit_card',
+      provider: '',
+      initialBalance: 0,
+      icon: 'credit-card',
+      color: '#FB7185',
+      note: 'Akun migrasi otomatis dari transaksi kartu kredit',
+      isSystem: true,
+      isArchived: false,
+      sortOrder: 4,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+  }
+
+  return {
+    id: 'acc-sys-other',
+    name: 'Akun Lainnya',
+    type: 'other',
+    provider: '',
+    initialBalance: 0,
+    icon: 'wallet',
+    color: '#94A3B8',
+    note: 'Akun migrasi otomatis dari metode pembayaran lainnya',
+    isSystem: true,
+    isArchived: false,
+    sortOrder: 5,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+}
+
+export function mapLegacyPaymentMethodToAccountId(pm: PaymentMethod): string {
+  switch (pm) {
+    case 'cash':
+      return 'acc-sys-cash';
+    case 'bank_transfer':
+    case 'debit_card':
+      return 'acc-sys-bank';
+    case 'e_wallet':
+      return 'acc-sys-ewallet';
+    case 'credit_card':
+      return 'acc-sys-credit';
+    case 'other':
+    default:
+      return 'acc-sys-other';
+  }
 }
 
 export function buildSystemCategories(nowIso: string): CategoryRecord[] {

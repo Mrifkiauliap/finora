@@ -8,14 +8,17 @@ import {
   DatabaseBackup,
   FileSpreadsheet,
   Globe,
+  History,
   LayoutDashboard,
   PieChart,
   Plus,
+  RefreshCw,
   Repeat,
   Settings,
   ShieldCheck,
   Tags,
   Target,
+  Wallet,
 } from 'lucide-react';
 import { FinoraLogo } from '@/components/shared/FinoraLogo';
 import { cn } from '@/lib/cn';
@@ -23,6 +26,7 @@ import { cn } from '@/lib/cn';
 export const PRIMARY_NAV_ITEMS = [
   { href: '/app', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/app/transactions', label: 'Transaksi', icon: ArrowLeftRight },
+  { href: '/app/accounts', label: 'Akun & Dompet', icon: Wallet },
   { href: '/app/budgets', label: 'Anggaran', icon: PieChart },
   { href: '/app/goals', label: 'Target', icon: Target },
   { href: '/app/recurring', label: 'Berulang', icon: Repeat },
@@ -32,7 +36,9 @@ export const PRIMARY_NAV_ITEMS = [
 
 export const SECONDARY_NAV_ITEMS = [
   { href: '/app/categories', label: 'Kategori', icon: Tags },
+  { href: '/app/sync', label: 'Sync P2P', icon: RefreshCw },
   { href: '/app/settings/backup', label: 'Backup & Restore', icon: DatabaseBackup },
+  { href: '/app/changelog', label: 'Changelog', icon: History },
   { href: '/app/settings', label: 'Pengaturan', icon: Settings },
 ] as const;
 

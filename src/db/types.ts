@@ -8,6 +8,14 @@ export type PaymentMethod =
   | 'credit_card'
   | 'other';
 
+export type AccountType =
+  | 'bank'
+  | 'e_wallet'
+  | 'cash'
+  | 'credit_card'
+  | 'investment'
+  | 'other';
+
 export type GoalStatus = 'active' | 'completed' | 'paused';
 
 export type RecurringFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
@@ -16,11 +24,40 @@ export type ThemePreference = 'dark' | 'light' | 'system';
 
 export type BudgetStatus = 'safe' | 'warning' | 'exceeded';
 
+export interface AccountRecord {
+  id: string;
+  name: string;
+  type: AccountType;
+  provider: string;
+  initialBalance: number;
+  icon: string;
+  color: string;
+  note: string;
+  isSystem: boolean;
+  isArchived: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AccountTransferRecord {
+  id: string;
+  fromAccountId: string;
+  toAccountId: string;
+  amount: number;
+  adminFee: number;
+  date: string;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TransactionRecord {
   id: string;
   type: TransactionType;
   amount: number;
   categoryId: string;
+  accountId: string;
   date: string;
   note: string;
   paymentMethod: PaymentMethod;
@@ -29,6 +66,8 @@ export interface TransactionRecord {
   createdAt: string;
   updatedAt: string;
 }
+
+export type TransactionRecordV1 = Omit<TransactionRecord, 'accountId'>;
 
 export interface CategoryRecord {
   id: string;
@@ -81,6 +120,7 @@ export interface RecurringTransactionRecord {
   type: TransactionType;
   amount: number;
   categoryId: string;
+  accountId: string;
   note: string;
   paymentMethod: PaymentMethod;
   frequency: RecurringFrequency;
@@ -95,6 +135,8 @@ export interface RecurringTransactionRecord {
   updatedAt: string;
 }
 
+export type RecurringTransactionRecordV1 = Omit<RecurringTransactionRecord, 'accountId'>;
+
 export interface AppSettingsRecord {
   id: 'default';
   theme: ThemePreference;
@@ -103,6 +145,7 @@ export interface AppSettingsRecord {
   firstDayOfWeek: 0 | 1;
   defaultWarningThresholdPct: number;
   showBalancesMasked: boolean;
+  useCalculatorKeypad?: boolean;
   lastBackupAt: string | null;
   onboardingCompleted: boolean;
   schemaMetaVersion: number;
@@ -110,12 +153,12 @@ export interface AppSettingsRecord {
 }
 
 export interface BackupPayloadV1 {
-  transactions: TransactionRecord[];
+  transactions: TransactionRecordV1[];
   categories: CategoryRecord[];
   budgets: BudgetRecord[];
   financialGoals: FinancialGoalRecord[];
   goalContributions: GoalContributionRecord[];
-  recurringTransactions: RecurringTransactionRecord[];
+  recurringTransactions: RecurringTransactionRecordV1[];
   appSettings: AppSettingsRecord[];
 }
 
@@ -131,11 +174,57 @@ export interface BackupEnvelopeV1 {
   payload: BackupPayloadV1;
 }
 
+export interface BackupPayloadV2 {
+  accounts: AccountRecord[];
+  accountTransfers: AccountTransferRecord[];
+  transactions: TransactionRecord[];
+  categories: CategoryRecord[];
+  budgets: BudgetRecord[];
+  financialGoals: FinancialGoalRecord[];
+  goalContributions: GoalContributionRecord[];
+  recurringTransactions: RecurringTransactionRecord[];
+  appSettings: AppSettingsRecord[];
+}
+
+export interface BackupEnvelopeV2 {
+  appName: 'Finora';
+  backupFormatVersion: 2;
+  dbSchemaVersion: number;
+  exportedAt: string;
+  checksum: {
+    algorithm: 'SHA-256';
+    value: string;
+  };
+  payload: BackupPayloadV2;
+}
+
+export interface AccountView extends AccountRecord {
+  currentBalance: number;
+  totalIncome: number;
+  totalExpense: number;
+  transferIn: number;
+  transferOut: number;
+  transactionCount: number;
+}
+
+export interface AccountTransferView extends AccountTransferRecord {
+  fromAccountName: string;
+  fromAccountType: AccountType;
+  fromAccountColor: string;
+  toAccountName: string;
+  toAccountType: AccountType;
+  toAccountColor: string;
+}
+
 export interface TransactionView extends TransactionRecord {
   categoryName: string;
   categoryIcon: string;
   categoryColor: string;
   categoryArchived: boolean;
+  accountName: string;
+  accountType: AccountType;
+  accountColor: string;
+  accountArchived: boolean;
 }
 
 export interface BudgetEvaluationView extends BudgetRecord {
@@ -160,5 +249,7 @@ export interface RecurringRuleView extends RecurringTransactionRecord {
   categoryName: string;
   categoryIcon: string;
   categoryColor: string;
+  accountName: string;
+  accountType: AccountType;
   upcomingDates: string[];
 }

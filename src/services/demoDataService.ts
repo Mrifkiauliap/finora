@@ -1,6 +1,8 @@
 import { db, type FinoraDatabase } from '@/db/database';
 import { buildDefaultAppSettings, buildSystemCategories } from '@/db/seed';
 import type {
+  AccountRecord,
+  AccountTransferRecord,
   BudgetRecord,
   FinancialGoalRecord,
   GoalContributionRecord,
@@ -23,6 +25,7 @@ function demoUuid(group: number, index: number): string {
 
 export async function hasDemoData(database: FinoraDatabase = db): Promise<boolean> {
   const counts = await Promise.all([
+    database.accounts.where('id').startsWith(DEMO_ID_PREFIX).count(),
     database.transactions.where('id').startsWith(DEMO_ID_PREFIX).count(),
     database.budgets.where('id').startsWith(DEMO_ID_PREFIX).count(),
     database.financialGoals.where('id').startsWith(DEMO_ID_PREFIX).count(),
@@ -39,6 +42,8 @@ function clampDay(month: string, day: number, capToDay?: number): string {
 }
 
 export interface DemoDataLoadResult {
+  accountsCount: number;
+  transfersCount: number;
   transactionsCount: number;
   budgetsCount: number;
   goalsCount: number;
@@ -46,8 +51,7 @@ export interface DemoDataLoadResult {
 }
 
 /**
- * Mengisi database lokal dengan data contoh realistis IDR agar pengguna dapat langsung
- * mencoba seluruh fitur Finora (Dashboard, Transaksi, Anggaran, Target, Berulang, Analitik).
+ * Mengisi database lokal dengan data contoh realistis IDR termasuk multi-akun (BSI, Bank Jago, GoPay, Dana, Tunai).
  */
 export async function loadDemoData(
   database: FinoraDatabase = db,
@@ -63,46 +67,130 @@ export async function loadDemoData(
     const todayDay = Math.max(1, Number(todayStr.slice(8, 10)));
     const nowIso = new Date().toISOString();
 
+    const accBsiId = demoUuid(6, 1);
+    const accJagoId = demoUuid(6, 2);
+    const accGopayId = demoUuid(6, 3);
+    const accDanaId = demoUuid(6, 4);
+    const accCashId = demoUuid(6, 5);
+
+    const accounts: AccountRecord[] = [
+      {
+        id: accBsiId,
+        name: 'Bank BSI',
+        type: 'bank',
+        provider: 'Bank Syariah Indonesia',
+        initialBalance: 4_500_000,
+        icon: 'landmark',
+        color: '#10B981',
+        note: 'Rekening utama gaji & tagihan',
+        isSystem: false,
+        isArchived: false,
+        sortOrder: 1,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: accJagoId,
+        name: 'Bank Jago',
+        type: 'bank',
+        provider: 'Bank Jago',
+        initialBalance: 2_500_000,
+        icon: 'landmark',
+        color: '#F59E0B',
+        note: 'Kantong proyek & belanja harian',
+        isSystem: false,
+        isArchived: false,
+        sortOrder: 2,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: accGopayId,
+        name: 'GoPay',
+        type: 'e_wallet',
+        provider: 'GoPay',
+        initialBalance: 350_000,
+        icon: 'smartphone',
+        color: '#22C55E',
+        note: 'Transportasi & makan harian',
+        isSystem: false,
+        isArchived: false,
+        sortOrder: 3,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: accDanaId,
+        name: 'Dana',
+        type: 'e_wallet',
+        provider: 'DANA',
+        initialBalance: 250_000,
+        icon: 'smartphone',
+        color: '#38BDF8',
+        note: 'Langganan digital & QRIS',
+        isSystem: false,
+        isArchived: false,
+        sortOrder: 4,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: accCashId,
+        name: 'Tunai',
+        type: 'cash',
+        provider: 'Kas Tunai',
+        initialBalance: 400_000,
+        icon: 'banknote',
+        color: '#2DD4BF',
+        note: 'Uang saku dompet fisik',
+        isSystem: false,
+        isArchived: false,
+        sortOrder: 5,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+    ];
+
     const m2Income = [
-      { day: 1, categoryId: 'cat-sys-salary', amount: 8_500_000, paymentMethod: 'bank_transfer' as const, note: 'Gaji Bulanan' },
-      { day: 18, categoryId: 'cat-sys-freelance', amount: 2_200_000, paymentMethod: 'bank_transfer' as const, note: 'Desain Landing Page Klien' },
+      { day: 1, categoryId: 'cat-sys-salary', accountId: accBsiId, amount: 8_500_000, paymentMethod: 'bank_transfer' as const, note: 'Gaji Bulanan' },
+      { day: 18, categoryId: 'cat-sys-freelance', accountId: accJagoId, amount: 2_200_000, paymentMethod: 'bank_transfer' as const, note: 'Desain Landing Page Klien' },
     ];
     const m2Expense = [
-      { day: 2, categoryId: 'cat-sys-bills', amount: 1_770_000, paymentMethod: 'bank_transfer' as const, note: 'Sewa Kos & Internet' },
-      { day: 7, categoryId: 'cat-sys-food', amount: 820_000, paymentMethod: 'e_wallet' as const, note: 'Belanja Bahan Masak & Makan' },
-      { day: 14, categoryId: 'cat-sys-transport', amount: 480_000, paymentMethod: 'e_wallet' as const, note: 'Transportasi Harian & BBM' },
-      { day: 21, categoryId: 'cat-sys-food', amount: 680_000, paymentMethod: 'debit_card' as const, note: 'Makan Siang & Kopi Kerja' },
-      { day: 25, categoryId: 'cat-sys-shopping', amount: 670_000, paymentMethod: 'e_wallet' as const, note: 'Kebutuhan Rumah & Perlengkapan' },
+      { day: 2, categoryId: 'cat-sys-bills', accountId: accBsiId, amount: 1_770_000, paymentMethod: 'bank_transfer' as const, note: 'Sewa Kos & Internet' },
+      { day: 7, categoryId: 'cat-sys-food', accountId: accGopayId, amount: 820_000, paymentMethod: 'e_wallet' as const, note: 'Belanja Bahan Masak & Makan' },
+      { day: 14, categoryId: 'cat-sys-transport', accountId: accGopayId, amount: 480_000, paymentMethod: 'e_wallet' as const, note: 'Transportasi Harian & BBM' },
+      { day: 21, categoryId: 'cat-sys-food', accountId: accJagoId, amount: 680_000, paymentMethod: 'debit_card' as const, note: 'Makan Siang & Kopi Kerja' },
+      { day: 25, categoryId: 'cat-sys-shopping', accountId: accDanaId, amount: 670_000, paymentMethod: 'e_wallet' as const, note: 'Kebutuhan Rumah & Perlengkapan' },
     ];
 
     const m1Income = [
-      { day: 1, categoryId: 'cat-sys-salary', amount: 8_500_000, paymentMethod: 'bank_transfer' as const, note: 'Gaji Bulanan' },
-      { day: 16, categoryId: 'cat-sys-freelance', amount: 1_500_000, paymentMethod: 'bank_transfer' as const, note: 'Audit UI Aplikasi Mobile' },
+      { day: 1, categoryId: 'cat-sys-salary', accountId: accBsiId, amount: 8_500_000, paymentMethod: 'bank_transfer' as const, note: 'Gaji Bulanan' },
+      { day: 16, categoryId: 'cat-sys-freelance', accountId: accJagoId, amount: 1_500_000, paymentMethod: 'bank_transfer' as const, note: 'Audit UI Aplikasi Mobile' },
     ];
     const m1Expense = [
-      { day: 2, categoryId: 'cat-sys-bills', amount: 1_450_000, paymentMethod: 'bank_transfer' as const, note: 'Sewa Kos Bulanan' },
-      { day: 5, categoryId: 'cat-sys-bills', amount: 320_000, paymentMethod: 'e_wallet' as const, note: 'Langganan Internet' },
-      { day: 9, categoryId: 'cat-sys-food', amount: 890_000, paymentMethod: 'e_wallet' as const, note: 'Groceries & Makan Mingguan' },
-      { day: 15, categoryId: 'cat-sys-transport', amount: 490_000, paymentMethod: 'e_wallet' as const, note: 'KRL & Ojek Online' },
-      { day: 20, categoryId: 'cat-sys-shopping', amount: 1_050_000, paymentMethod: 'debit_card' as const, note: 'Sepatu Kerja & Kebutuhan Harian' },
-      { day: 24, categoryId: 'cat-sys-food', amount: 760_000, paymentMethod: 'cash' as const, note: 'Kuliner Akhir Pekan' },
-      { day: 27, categoryId: 'cat-sys-entertainment', amount: 300_000, paymentMethod: 'e_wallet' as const, note: 'Bioskop & Langganan Musik' },
+      { day: 2, categoryId: 'cat-sys-bills', accountId: accBsiId, amount: 1_450_000, paymentMethod: 'bank_transfer' as const, note: 'Sewa Kos Bulanan' },
+      { day: 5, categoryId: 'cat-sys-bills', accountId: accDanaId, amount: 320_000, paymentMethod: 'e_wallet' as const, note: 'Langganan Internet' },
+      { day: 9, categoryId: 'cat-sys-food', accountId: accGopayId, amount: 890_000, paymentMethod: 'e_wallet' as const, note: 'Groceries & Makan Mingguan' },
+      { day: 15, categoryId: 'cat-sys-transport', accountId: accGopayId, amount: 490_000, paymentMethod: 'e_wallet' as const, note: 'KRL & Ojek Online' },
+      { day: 20, categoryId: 'cat-sys-shopping', accountId: accJagoId, amount: 1_050_000, paymentMethod: 'debit_card' as const, note: 'Sepatu Kerja & Kebutuhan Harian' },
+      { day: 24, categoryId: 'cat-sys-food', accountId: accCashId, amount: 760_000, paymentMethod: 'cash' as const, note: 'Kuliner Akhir Pekan' },
+      { day: 27, categoryId: 'cat-sys-entertainment', accountId: accDanaId, amount: 300_000, paymentMethod: 'e_wallet' as const, note: 'Bioskop & Langganan Musik' },
     ];
 
     const m0Income = [
-      { day: 1, categoryId: 'cat-sys-salary', amount: 8_500_000, paymentMethod: 'bank_transfer' as const, note: 'Gaji Bulanan' },
-      { day: 14, categoryId: 'cat-sys-freelance', amount: 2_750_000, paymentMethod: 'bank_transfer' as const, note: 'Proyek Desain Sistem Web' },
+      { day: 1, categoryId: 'cat-sys-salary', accountId: accBsiId, amount: 8_500_000, paymentMethod: 'bank_transfer' as const, note: 'Gaji Bulanan' },
+      { day: 14, categoryId: 'cat-sys-freelance', accountId: accJagoId, amount: 2_750_000, paymentMethod: 'bank_transfer' as const, note: 'Proyek Desain Sistem Web' },
     ];
     const m0Expense = [
-      { day: 2, categoryId: 'cat-sys-bills', amount: 1_450_000, paymentMethod: 'bank_transfer' as const, note: 'Sewa Kos Bulanan' },
-      { day: 5, categoryId: 'cat-sys-bills', amount: 320_000, paymentMethod: 'e_wallet' as const, note: 'Langganan Internet' },
-      { day: 8, categoryId: 'cat-sys-food', amount: 620_000, paymentMethod: 'e_wallet' as const, note: 'Belanja Dapur & Makan Siang' },
-      { day: 12, categoryId: 'cat-sys-transport', amount: 390_000, paymentMethod: 'e_wallet' as const, note: 'Saldo Transportasi & Parkir' },
-      { day: 16, categoryId: 'cat-sys-food', amount: 515_000, paymentMethod: 'debit_card' as const, note: 'Makan Bersama Rekan Kerja' },
-      { day: 19, categoryId: 'cat-sys-shopping', amount: 620_000, paymentMethod: 'debit_card' as const, note: 'Perlengkapan Kerja Harian' },
-      { day: 22, categoryId: 'cat-sys-health', amount: 290_000, paymentMethod: 'e_wallet' as const, note: 'Vitamin & Pemeriksaan Kesehatan' },
-      { day: 25, categoryId: 'cat-sys-entertainment', amount: 245_000, paymentMethod: 'e_wallet' as const, note: 'Streaming Film & Buku Digital' },
-      { day: 26, categoryId: 'cat-sys-food', amount: 370_000, paymentMethod: 'cash' as const, note: 'Kopi & Makan Malam Harian' },
+      { day: 2, categoryId: 'cat-sys-bills', accountId: accBsiId, amount: 1_450_000, paymentMethod: 'bank_transfer' as const, note: 'Sewa Kos Bulanan' },
+      { day: 5, categoryId: 'cat-sys-bills', accountId: accDanaId, amount: 320_000, paymentMethod: 'e_wallet' as const, note: 'Langganan Internet' },
+      { day: 8, categoryId: 'cat-sys-food', accountId: accGopayId, amount: 620_000, paymentMethod: 'e_wallet' as const, note: 'Belanja Dapur & Makan Siang' },
+      { day: 12, categoryId: 'cat-sys-transport', accountId: accGopayId, amount: 390_000, paymentMethod: 'e_wallet' as const, note: 'Saldo Transportasi & Parkir' },
+      { day: 16, categoryId: 'cat-sys-food', accountId: accJagoId, amount: 515_000, paymentMethod: 'debit_card' as const, note: 'Makan Bersama Rekan Kerja' },
+      { day: 19, categoryId: 'cat-sys-shopping', accountId: accJagoId, amount: 620_000, paymentMethod: 'debit_card' as const, note: 'Perlengkapan Kerja Harian' },
+      { day: 22, categoryId: 'cat-sys-health', accountId: accDanaId, amount: 290_000, paymentMethod: 'e_wallet' as const, note: 'Vitamin & Pemeriksaan Kesehatan' },
+      { day: 25, categoryId: 'cat-sys-entertainment', accountId: accDanaId, amount: 245_000, paymentMethod: 'e_wallet' as const, note: 'Streaming Film & Buku Digital' },
+      { day: 26, categoryId: 'cat-sys-food', accountId: accCashId, amount: 370_000, paymentMethod: 'cash' as const, note: 'Kopi & Makan Malam Harian' },
     ];
 
     const rawTransactions: Array<{
@@ -111,6 +199,7 @@ export async function loadDemoData(
       type: 'income' | 'expense';
       day: number;
       categoryId: string;
+      accountId: string;
       amount: number;
       paymentMethod: TransactionRecord['paymentMethod'];
       note: string;
@@ -128,6 +217,7 @@ export async function loadDemoData(
       type: item.type,
       amount: item.amount,
       categoryId: item.categoryId,
+      accountId: item.accountId,
       date: clampDay(item.month, item.day, item.cap),
       note: item.note,
       paymentMethod: item.paymentMethod,
@@ -136,6 +226,31 @@ export async function loadDemoData(
       createdAt: nowIso,
       updatedAt: nowIso,
     }));
+
+    const accountTransfers: AccountTransferRecord[] = [
+      {
+        id: demoUuid(7, 1),
+        fromAccountId: accBsiId,
+        toAccountId: accGopayId,
+        amount: 1_500_000,
+        adminFee: 0,
+        date: clampDay(m0, 3, todayDay),
+        note: 'Top up saldo GoPay bulanan',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: demoUuid(7, 2),
+        fromAccountId: accBsiId,
+        toAccountId: accDanaId,
+        amount: 1_000_000,
+        adminFee: 0,
+        date: clampDay(m0, 4, todayDay),
+        note: 'Top up saldo Dana untuk tagihan',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+    ];
 
     const budgets: BudgetRecord[] = [
       { id: demoUuid(2, 1), categoryId: 'cat-sys-food', month: m0, limitAmount: 1_800_000, warningThresholdPct: 80, createdAt: nowIso, updatedAt: nowIso },
@@ -201,6 +316,7 @@ export async function loadDemoData(
         type: 'income',
         amount: 8_500_000,
         categoryId: 'cat-sys-salary',
+        accountId: accBsiId,
         note: 'Gaji Bulanan',
         paymentMethod: 'bank_transfer',
         frequency: 'monthly',
@@ -219,6 +335,7 @@ export async function loadDemoData(
         type: 'expense',
         amount: 1_450_000,
         categoryId: 'cat-sys-bills',
+        accountId: accBsiId,
         note: 'Sewa Kos Bulanan',
         paymentMethod: 'bank_transfer',
         frequency: 'monthly',
@@ -237,6 +354,7 @@ export async function loadDemoData(
         type: 'expense',
         amount: 320_000,
         categoryId: 'cat-sys-bills',
+        accountId: accDanaId,
         note: 'Langganan Internet',
         paymentMethod: 'e_wallet',
         frequency: 'monthly',
@@ -255,6 +373,8 @@ export async function loadDemoData(
     await database.transaction(
       'rw',
       [
+        database.accounts,
+        database.accountTransfers,
         database.transactions,
         database.categories,
         database.budgets,
@@ -265,6 +385,8 @@ export async function loadDemoData(
       ],
       async () => {
         await Promise.all([
+          database.accounts.clear(),
+          database.accountTransfers.clear(),
           database.transactions.clear(),
           database.budgets.clear(),
           database.financialGoals.clear(),
@@ -272,6 +394,8 @@ export async function loadDemoData(
           database.recurringTransactions.clear(),
         ]);
 
+        await database.accounts.bulkPut(accounts);
+        await database.accountTransfers.bulkPut(accountTransfers);
         await database.categories.bulkPut(buildSystemCategories(nowIso));
         const existingSettings = await database.appSettings.get('default');
         if (!existingSettings) {
@@ -287,6 +411,8 @@ export async function loadDemoData(
     );
 
     return ok({
+      accountsCount: accounts.length,
+      transfersCount: accountTransfers.length,
       transactionsCount: transactions.length,
       budgetsCount: budgets.length,
       goalsCount: goals.length,
