@@ -23,6 +23,7 @@ import type {
   TransactionType,
 } from '@/db/types';
 import {
+  ACCOUNT_TYPE_ALLOWED_PAYMENT_METHODS,
   ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD,
   ACCOUNT_TYPE_LABELS,
   PAYMENT_METHODS,
@@ -93,6 +94,19 @@ export default function RecurringPage() {
       .filter((a) => !a.isArchived || (editingRule && editingRule.accountId === a.id))
       .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'id-ID'));
   }, [accounts, editingRule]);
+
+  const selectedRecAccount = React.useMemo(
+    () => availableAccounts.find((a) => a.id === rAccountId),
+    [availableAccounts, rAccountId]
+  );
+
+  const allowedRecPaymentMethods = React.useMemo(
+    () =>
+      selectedRecAccount
+        ? ACCOUNT_TYPE_ALLOWED_PAYMENT_METHODS[selectedRecAccount.type]
+        : PAYMENT_METHODS,
+    [selectedRecAccount]
+  );
 
   React.useEffect(() => {
     if (activeCategoriesForType.length === 0) return;
@@ -439,9 +453,10 @@ export default function RecurringPage() {
                 onChange={(e) => {
                   const nextId = e.target.value;
                   setRAccountId(nextId);
-                  if (!editingRule) {
-                    const chosen = availableAccounts.find((a) => a.id === nextId);
-                    if (chosen) {
+                  const chosen = availableAccounts.find((a) => a.id === nextId);
+                  if (chosen) {
+                    const allowed = ACCOUNT_TYPE_ALLOWED_PAYMENT_METHODS[chosen.type];
+                    if (!editingRule || !allowed.includes(rPayment)) {
                       setRPayment(ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD[chosen.type]);
                     }
                   }
@@ -456,7 +471,7 @@ export default function RecurringPage() {
               </NativeSelect>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className={cn('grid grid-cols-1 gap-3', allowedRecPaymentMethods.length > 1 ? 'sm:grid-cols-2' : '')}>
               <div className="space-y-1.5">
                 <label htmlFor="rec-cat" className="block text-sm font-medium">
                   Kategori
@@ -473,22 +488,24 @@ export default function RecurringPage() {
                   ))}
                 </NativeSelect>
               </div>
-              <div className="space-y-1.5">
-                <label htmlFor="rec-pay" className="block text-sm font-medium">
-                  Metode
-                </label>
-                <NativeSelect
-                  id="rec-pay"
-                  value={rPayment}
-                  onChange={(e) => setRPayment(e.target.value as PaymentMethod)}
-                >
-                  {PAYMENT_METHODS.map((pm) => (
-                    <option key={pm} value={pm}>
-                      {PAYMENT_METHOD_LABELS[pm]}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </div>
+              {allowedRecPaymentMethods.length > 1 ? (
+                <div className="space-y-1.5">
+                  <label htmlFor="rec-pay" className="block text-sm font-medium">
+                    Metode
+                  </label>
+                  <NativeSelect
+                    id="rec-pay"
+                    value={rPayment}
+                    onChange={(e) => setRPayment(e.target.value as PaymentMethod)}
+                  >
+                    {allowedRecPaymentMethods.map((pm) => (
+                      <option key={pm} value={pm}>
+                        {PAYMENT_METHOD_LABELS[pm]}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </div>
+              ) : null}
             </div>
 
             <div className="grid grid-cols-2 gap-3">

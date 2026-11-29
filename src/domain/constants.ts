@@ -58,6 +58,18 @@ export const ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD: Record<AccountType, PaymentMet
   other: 'other',
 };
 
+export const ACCOUNT_TYPE_ALLOWED_PAYMENT_METHODS: Record<
+  AccountType,
+  readonly PaymentMethod[]
+> = {
+  bank: ['bank_transfer', 'debit_card', 'e_wallet'],
+  e_wallet: ['e_wallet'],
+  cash: ['cash'],
+  credit_card: ['credit_card'],
+  investment: ['bank_transfer'],
+  other: ['other'],
+};
+
 export const ACCOUNT_ICONS = [
   'landmark',
   'wallet',

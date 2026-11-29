@@ -8,6 +8,7 @@ import { subDays, format } from 'date-fns';
 import { db } from '@/db/database';
 import type { PaymentMethod, TransactionRecord, TransactionType } from '@/db/types';
 import {
+  ACCOUNT_TYPE_ALLOWED_PAYMENT_METHODS,
   ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD,
   ACCOUNT_TYPE_LABELS,
   PAYMENT_METHODS,
@@ -103,12 +104,26 @@ export function TransactionForm({
     }
   }, [availableAccounts, accountId, paymentManuallySet]);
 
+  const selectedAccount = React.useMemo(
+    () => availableAccounts.find((a) => a.id === accountId),
+    [availableAccounts, accountId]
+  );
+
+  const allowedPaymentMethods = React.useMemo(
+    () =>
+      selectedAccount
+        ? ACCOUNT_TYPE_ALLOWED_PAYMENT_METHODS[selectedAccount.type]
+        : PAYMENT_METHODS,
+    [selectedAccount]
+  );
+
   const handleAccountSelect = (nextAccountId: string) => {
     setAccountId(nextAccountId);
     setFieldErrors((prev) => ({ ...prev, accountId: [] }));
-    if (!paymentManuallySet) {
-      const chosen = availableAccounts.find((a) => a.id === nextAccountId);
-      if (chosen) {
+    const chosen = availableAccounts.find((a) => a.id === nextAccountId);
+    if (chosen) {
+      const allowed = ACCOUNT_TYPE_ALLOWED_PAYMENT_METHODS[chosen.type];
+      if (!paymentManuallySet || !allowed.includes(paymentMethod)) {
         setPaymentMethod(ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD[chosen.type]);
       }
     }
@@ -395,29 +410,31 @@ export function TransactionForm({
           ) : null}
         </div>
 
-        {/* Payment Method */}
-        <div className="space-y-1.5">
-          <label
-            htmlFor="tx-payment"
-            className="block text-sm font-medium text-[var(--text-primary)]"
-          >
-            Metode Pembayaran
-          </label>
-          <NativeSelect
-            id="tx-payment"
-            value={paymentMethod}
-            onChange={(e) => {
-              setPaymentManuallySet(true);
-              setPaymentMethod(e.target.value as PaymentMethod);
-            }}
-          >
-            {PAYMENT_METHODS.map((pm) => (
-              <option key={pm} value={pm}>
-                {PAYMENT_METHOD_LABELS[pm]}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
+        {/* Payment Method (only shown when selected account supports multiple methods, e.g. Bank) */}
+        {allowedPaymentMethods.length > 1 ? (
+          <div className="space-y-1.5">
+            <label
+              htmlFor="tx-payment"
+              className="block text-sm font-medium text-[var(--text-primary)]"
+            >
+              Metode Pembayaran
+            </label>
+            <NativeSelect
+              id="tx-payment"
+              value={paymentMethod}
+              onChange={(e) => {
+                setPaymentManuallySet(true);
+                setPaymentMethod(e.target.value as PaymentMethod);
+              }}
+            >
+              {allowedPaymentMethods.map((pm) => (
+                <option key={pm} value={pm}>
+                  {PAYMENT_METHOD_LABELS[pm]}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+        ) : null}
 
         {/* Note */}
         <div className="space-y-1.5">
