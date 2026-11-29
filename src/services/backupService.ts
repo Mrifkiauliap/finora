@@ -243,7 +243,7 @@ export async function inspectBackupContent(
   let normalizedEnvelope: BackupEnvelopeV2;
   let migratedFromV1 = false;
   let originalFormatVersion = 2;
-  let originalSchemaVersion = CURRENT_DB_SCHEMA_VERSION;
+  let originalSchemaVersion: number = CURRENT_DB_SCHEMA_VERSION;
 
   if (formatVersion === 1) {
     if (schemaVersion > 1) {
