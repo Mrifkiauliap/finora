@@ -1,12 +1,14 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Archive,
   ArchiveRestore,
   ArrowRight,
   ArrowRightLeft,
+  ChevronRight,
   Pencil,
   Plus,
   Trash2,
@@ -428,8 +430,11 @@ export default function AccountsPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredAccounts.map((acc) => (
-            <Card key={acc.id} className="flex flex-col justify-between gap-4">
-              <div className="space-y-3">
+            <Card key={acc.id} className="flex flex-col justify-between gap-4 hover:border-[var(--accent-primary)]/50 transition-colors">
+              <Link
+                href={`/app/accounts/${acc.id}`}
+                className="block space-y-3 group focus-visible:outline-none"
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <div
@@ -443,7 +448,7 @@ export default function AccountsPage() {
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <h3 className="text-base font-bold text-[var(--text-primary)] truncate">
+                        <h3 className="text-base font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors truncate">
                           {acc.name}
                         </h3>
                         {acc.isArchived ? <Badge tone="neutral">Arsip</Badge> : null}
@@ -456,6 +461,10 @@ export default function AccountsPage() {
                       </p>
                     </div>
                   </div>
+                  <ChevronRight
+                    className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--accent-primary)] group-hover:translate-x-0.5 transition-all shrink-0 mt-1"
+                    aria-hidden="true"
+                  />
                 </div>
 
                 <div>
@@ -497,12 +506,15 @@ export default function AccountsPage() {
                 {acc.note ? (
                   <p className="text-xs text-[var(--text-secondary)] truncate">{acc.note}</p>
                 ) : null}
-              </div>
+              </Link>
 
               <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                <span className="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                  {acc.transactionCount} transaksi
-                </span>
+                <Link
+                  href={`/app/accounts/${acc.id}`}
+                  className="text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] tabular-nums inline-flex items-center gap-1"
+                >
+                  {acc.transactionCount} transaksi • Riwayat →
+                </Link>
                 <div className="flex items-center gap-1">
                   {!acc.isArchived && activeAccounts.length >= 2 ? (
                     <Button

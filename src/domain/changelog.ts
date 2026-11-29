@@ -27,6 +27,39 @@ export const CHANGELOG_CHANGE_LABELS: Record<ChangelogChangeType, string> = {
 
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: '1.1.2',
+    date: '2026-11-29',
+    title: 'Riwayat per Akun, Cetak Laporan A4 & Perbaikan Jadwal Berulang',
+    summary:
+      'Setiap kartu akun kini dapat dibuka untuk melihat histori mutasi transaksi dan transfernya sendiri, tampilan Cetak Laporan / PDF ditingkatkan menjadi format A4 rapi, serta bug daftar Transaksi Berulang telah diperbaiki.',
+    highlights: [
+      'Riwayat per Akun',
+      'Cetak Laporan A4',
+      'Filter Laporan per Akun',
+      'Fix Transaksi Berulang',
+    ],
+    changes: [
+      {
+        type: 'added',
+        title: 'Halaman Riwayat per Akun (/app/accounts/[id])',
+        description:
+          'Menekan kartu akun di Dashboard maupun halaman Akun & Dompet kini membuka rincian riwayat transaksi, mutasi transfer masuk/keluar, ringkasan saldo akun, serta tombol cepat Catat Transaksi dengan akun terpilih otomatis.',
+      },
+      {
+        type: 'improved',
+        title: 'Tampilan Cetak Laporan / PDF A4 Eksekutif (/app/reports)',
+        description:
+          'Ditambahkan filter per akun, kop laporan cetak, konversi otomatis ke mode terang yang kontras saat dicetak, ringkasan komposisi kategori & posisi saldo akun aktif, catatan tabel penuh tanpa terpotong, dan baris total arus kas.',
+      },
+      {
+        type: 'fixed',
+        title: 'Perbaikan Daftar Transaksi Berulang Tidak Tampil',
+        description:
+          'Mengatasi kegagalan query Dexie pada pengurutan field createdAt yang tidak terindeks sehingga jadwal transaksi berulang yang sudah dibuat kini langsung tampil di /app/recurring.',
+      },
+    ],
+  },
+  {
     version: '1.1.1',
     date: '2026-11-29',
     title: 'Pratinjau Saldo Real-Time, Metode Kontekstual & Urutan Kategori',

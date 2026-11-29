@@ -30,10 +30,12 @@ import { cn } from '@/lib/cn';
 export function TransactionForm({
   mode,
   initialTransaction,
+  defaultAccountId,
   onSaved,
 }: {
   mode: 'create' | 'edit';
   initialTransaction?: TransactionRecord;
+  defaultAccountId?: string;
   onSaved?: () => void;
 }) {
   const router = useRouter();
@@ -58,6 +60,7 @@ export function TransactionForm({
     initialTransaction?.paymentMethod ?? 'cash'
   );
   const [paymentManuallySet, setPaymentManuallySet] = React.useState(mode === 'edit');
+  const appliedDefaultAccountRef = React.useRef(false);
   const [note, setNote] = React.useState<string>(initialTransaction?.note ?? '');
   const [submitting, setSubmitting] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -102,6 +105,19 @@ export function TransactionForm({
 
   React.useEffect(() => {
     if (availableAccounts.length === 0) return;
+
+    if (mode === 'create' && defaultAccountId && !appliedDefaultAccountRef.current) {
+      const preferred = availableAccounts.find((a) => a.id === defaultAccountId);
+      if (preferred) {
+        appliedDefaultAccountRef.current = true;
+        setAccountId(preferred.id);
+        if (!paymentManuallySet) {
+          setPaymentMethod(ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD[preferred.type]);
+        }
+        return;
+      }
+    }
+
     const stillValid = availableAccounts.some((a) => a.id === accountId);
     if (!stillValid) {
       const firstAcc = availableAccounts[0];
@@ -112,7 +128,7 @@ export function TransactionForm({
         }
       }
     }
-  }, [availableAccounts, accountId, paymentManuallySet]);
+  }, [availableAccounts, accountId, paymentManuallySet, mode, defaultAccountId]);
 
   const selectedAccount = React.useMemo(
     () => availableAccounts.find((a) => a.id === accountId),

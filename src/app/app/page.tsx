@@ -287,8 +287,8 @@ export default function DashboardPage() {
             {summary.accounts.slice(0, 4).map((acc) => (
               <Link
                 key={acc.id}
-                href="/app/accounts"
-                className="flex items-center gap-3 p-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 transition-colors"
+                href={`/app/accounts/${acc.id}`}
+                className="group flex items-center gap-3 p-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/60 transition-colors"
               >
                 <div
                   className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
@@ -314,6 +314,10 @@ export default function DashboardPage() {
                     className="font-bold mt-0.5 block"
                   />
                 </div>
+                <ChevronRight
+                  className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--accent-primary)] group-hover:translate-x-0.5 transition-all shrink-0"
+                  aria-hidden="true"
+                />
               </Link>
             ))}
           </div>

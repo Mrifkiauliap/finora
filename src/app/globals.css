@@ -117,10 +117,39 @@ body {
 }
 
 @media print {
+  @page {
+    size: A4;
+    margin: 14mm 12mm;
+  }
+
+  :root,
+  [data-theme="dark"],
+  [data-theme="light"] {
+    color-scheme: light;
+    --bg-canvas: #ffffff;
+    --bg-surface: #ffffff;
+    --bg-elevated: #f8fafc;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --border-subtle: #cbd5e1;
+    --border-control: #cbd5e1;
+    --accent-primary: #059669;
+    --status-success: #15803d;
+    --status-warning: #b45309;
+    --status-danger: #dc2626;
+    --status-danger-text: #dc2626;
+    --card-shadow: none;
+  }
+
   html,
   body {
     background: #ffffff !important;
-    color: #000000 !important;
+    color: #0f172a !important;
+    font-size: 11px;
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .no-print {
@@ -129,8 +158,22 @@ body {
 
   .print-surface {
     background: #ffffff !important;
-    color: #000000 !important;
+    color: #0f172a !important;
     border-color: #cbd5e1 !important;
     box-shadow: none !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tfoot {
+    display: table-row-group;
+  }
+
+  tr,
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

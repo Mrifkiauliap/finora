@@ -41,7 +41,9 @@ export function TopHeader({ onOpenCommand }: { onOpenCommand?: () => void }) {
 
   const pageTitle =
     PAGE_TITLES[pathname] ??
-    (pathname.startsWith('/app/transactions/') && pathname.endsWith('/edit')
+    (pathname.startsWith('/app/accounts/')
+      ? 'Riwayat Akun'
+      : pathname.startsWith('/app/transactions/') && pathname.endsWith('/edit')
       ? 'Ubah Transaksi'
       : 'Finora');
 
