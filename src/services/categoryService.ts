@@ -63,8 +63,25 @@ export async function createCategory(
         });
       }
 
-      const maxOrder = sameType.reduce((max, c) => Math.max(max, c.sortOrder), 0);
+      const nonFallback = sameType.filter((c) => !PROTECTED_FALLBACK_CATEGORY_IDS.has(c.id));
+      const maxNonFallbackOrder = nonFallback.reduce(
+        (max, c) => Math.max(max, c.sortOrder),
+        0
+      );
+      const nextSortOrder = maxNonFallbackOrder + 1;
       const nowIso = new Date().toISOString();
+
+      const fallbackCats = sameType.filter(
+        (c) => PROTECTED_FALLBACK_CATEGORY_IDS.has(c.id) && c.sortOrder <= nextSortOrder
+      );
+      for (const fb of fallbackCats) {
+        await database.categories.put({
+          ...fb,
+          sortOrder: nextSortOrder + 1,
+          updatedAt: nowIso,
+        });
+      }
+
       const record: CategoryRecord = {
         id: generateUuid(),
         name: data.name.trim(),
@@ -73,7 +90,7 @@ export async function createCategory(
         color: data.color,
         isSystem: false,
         isArchived: false,
-        sortOrder: maxOrder + 1,
+        sortOrder: nextSortOrder,
         createdAt: nowIso,
         updatedAt: nowIso,
       };
@@ -159,6 +176,61 @@ export async function setCategoryArchived(
     };
     await database.categories.put(updated);
     return ok(updated);
+  } catch (error) {
+    return mapDexieError(error);
+  }
+}
+
+export async function reorderCategory(
+  id: string,
+  direction: 'up' | 'down',
+  database: FinoraDatabase = db
+): Promise<ServiceResult<{ moved: boolean }>> {
+  try {
+    const res = await database.transaction('rw', database.categories, async () => {
+      const target = await database.categories.get(id);
+      if (!target) {
+        throw new ServiceDomainError({
+          code: 'NOT_FOUND',
+          message: 'Kategori tidak ditemukan.',
+        });
+      }
+
+      const sameType = await database.categories
+        .where('type')
+        .equals(target.type)
+        .toArray();
+      const activeSorted = sameType
+        .filter((c) => !c.isArchived)
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'id-ID'));
+
+      const idx = activeSorted.findIndex((c) => c.id === id);
+      if (idx === -1) return { moved: false };
+
+      const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (swapIdx < 0 || swapIdx >= activeSorted.length) {
+        return { moved: false };
+      }
+
+      const reordered = [...activeSorted];
+      const current = reordered[idx]!;
+      const neighbor = reordered[swapIdx]!;
+      reordered[idx] = neighbor;
+      reordered[swapIdx] = current;
+
+      const nowIso = new Date().toISOString();
+      await database.categories.bulkPut(
+        reordered.map((c, orderIdx) => ({
+          ...c,
+          sortOrder: orderIdx + 1,
+          updatedAt: nowIso,
+        }))
+      );
+
+      return { moved: true };
+    });
+
+    return ok(res);
   } catch (error) {
     return mapDexieError(error);
   }

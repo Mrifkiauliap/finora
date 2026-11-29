@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Archive, ArchiveRestore, Pencil, Plus, Shield, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Pencil, Plus, Shield, Trash2 } from 'lucide-react';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { CategoryBadge } from '@/components/shared/CategoryBadge';
 import { IconColorPicker } from '@/components/shared/IconColorPicker';
@@ -24,6 +24,7 @@ import {
   createCategory,
   deleteCategoryWithStrategy,
   getCategoryUsage,
+  reorderCategory,
   setCategoryArchived,
   updateCategory,
 } from '@/services/categoryService';
@@ -200,7 +201,7 @@ export default function CategoriesPage() {
 
       {/* Active Categories Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {activeList.map((cat) => {
+        {activeList.map((cat, idx) => {
           const isFallbackProtected = PROTECTED_FALLBACK_CATEGORY_IDS.has(cat.id);
           return (
             <Card key={cat.id} className="p-4 flex items-center justify-between gap-3">
@@ -220,7 +221,27 @@ export default function CategoriesPage() {
                 ) : null}
               </div>
 
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-0.5 shrink-0">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  disabled={idx === 0}
+                  title="Geser ke atas"
+                  aria-label={`Geser kategori ${cat.name} ke atas`}
+                  onClick={() => void reorderCategory(cat.id, 'up')}
+                >
+                  <ArrowUp className="w-3.5 h-3.5" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  disabled={idx === activeList.length - 1}
+                  title="Geser ke bawah"
+                  aria-label={`Geser kategori ${cat.name} ke bawah`}
+                  onClick={() => void reorderCategory(cat.id, 'down')}
+                >
+                  <ArrowDown className="w-3.5 h-3.5" />
+                </Button>
                 <Button
                   size="icon"
                   variant="ghost"
