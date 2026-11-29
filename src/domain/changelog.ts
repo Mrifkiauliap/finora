@@ -27,6 +27,44 @@ export const CHANGELOG_CHANGE_LABELS: Record<ChangelogChangeType, string> = {
 
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: '1.1.1',
+    date: '2026-11-29',
+    title: 'Pratinjau Saldo Real-Time, Metode Kontekstual & Urutan Kategori',
+    summary:
+      'Pembaruan patch UX agar pencatatan transaksi, transfer antar-akun, dan pengelolaan kategori terasa lebih cepat, jelas, dan bebas ambigu.',
+    highlights: [
+      'Pratinjau Saldo Real-Time',
+      'Metode Bayar Kontekstual',
+      'Urutan Kategori Fleksibel',
+    ],
+    changes: [
+      {
+        type: 'added',
+        title: 'Tampilan Saldo Tersedia & Estimasi Akhir saat Input',
+        description:
+          'Saldo akun saat ini dan estimasi saldo setelah transaksi/transfer kini tampil langsung di form Catat Transaksi, modal Transfer Antar-Akun, dan modal Setor Target Keuangan.',
+      },
+      {
+        type: 'improved',
+        title: 'Metode Pembayaran Kontekstual per Tipe Akun',
+        description:
+          'Dropdown Metode Pembayaran otomatis menyesuaikan tipe akun (disembunyikan untuk Tunai/E-Wallet/Kartu Kredit, dan hanya menampilkan Transfer/Debit/QRIS untuk akun Bank).',
+      },
+      {
+        type: 'improved',
+        title: 'Pengaturan Urutan Kategori (↑ / ↓) & Posisi Fallback "Lainnya"',
+        description:
+          'Kategori baru kini otomatis ditempatkan di atas kategori "Lainnya", serta tersedia tombol geser naik/turun di halaman Kategori.',
+      },
+      {
+        type: 'fixed',
+        title: 'Kompatibilitas Build Node.js v24 & Hydration',
+        description:
+          'Mengatasi error WasmHash Webpack 5 pada Node.js v24 dan meredam warning hydration dari ekstensi browser pada root layout.',
+      },
+    ],
+  },
+  {
     version: '1.1.0',
     date: '2026-11-29',
     title: 'Multi-Akun (Bank & E-Wallet), Transfer Antar-Akun, dan PWA Polish',

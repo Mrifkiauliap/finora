@@ -15,10 +15,13 @@ import {
   PAYMENT_METHOD_LABELS,
 } from '@/domain/constants';
 import { getLocalToday } from '@/domain/dates';
+import { calculateAccountBalances } from '@/domain/financeCalculators';
+import { formatIdr } from '@/domain/money';
 import { createTransaction, updateTransaction } from '@/services/transactionService';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { CategoryIcon } from '@/components/shared/CategoryIcon';
 import { CurrencyInput } from '@/components/shared/CurrencyInput';
+import { MoneyText } from '@/components/shared/MoneyText';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input, NativeSelect, Textarea } from '@/components/ui/Input';
@@ -34,7 +37,7 @@ export function TransactionForm({
   onSaved?: () => void;
 }) {
   const router = useRouter();
-  const { showToast } = useAppContext();
+  const { showToast, isMasked } = useAppContext();
 
   const [type, setType] = React.useState<TransactionType>(
     initialTransaction?.type ?? 'expense'
@@ -62,6 +65,13 @@ export function TransactionForm({
 
   const allCategories = useLiveQuery(() => db.categories.toArray(), [], []);
   const allAccounts = useLiveQuery(() => db.accounts.toArray(), [], []);
+  const allTransactions = useLiveQuery(() => db.transactions.toArray(), [], []);
+  const allTransfers = useLiveQuery(() => db.accountTransfers.toArray(), [], []);
+
+  const accountBalances = React.useMemo(
+    () => calculateAccountBalances(allAccounts, allTransactions, allTransfers),
+    [allAccounts, allTransactions, allTransfers]
+  );
 
   const availableCategories = React.useMemo(() => {
     return allCategories
@@ -108,6 +118,27 @@ export function TransactionForm({
     () => availableAccounts.find((a) => a.id === accountId),
     [availableAccounts, accountId]
   );
+
+  const selectedAccountBalance = React.useMemo(() => {
+    if (!selectedAccount) return 0;
+    return (
+      accountBalances.get(selectedAccount.id)?.currentBalance ??
+      selectedAccount.initialBalance
+    );
+  }, [selectedAccount, accountBalances]);
+
+  const projectedAccountBalance = React.useMemo(() => {
+    if (!selectedAccount || !amount || amount <= 0) return null;
+    const nextDelta = type === 'income' ? amount : -amount;
+    if (mode === 'edit' && initialTransaction && initialTransaction.accountId === selectedAccount.id) {
+      const oldDelta =
+        initialTransaction.type === 'income'
+          ? initialTransaction.amount
+          : -initialTransaction.amount;
+      return selectedAccountBalance - oldDelta + nextDelta;
+    }
+    return selectedAccountBalance + nextDelta;
+  }, [selectedAccount, selectedAccountBalance, amount, type, mode, initialTransaction]);
 
   const allowedPaymentMethods = React.useMemo(
     () =>
@@ -280,13 +311,44 @@ export function TransactionForm({
             onChange={(e) => handleAccountSelect(e.target.value)}
             hasError={Boolean(fieldErrors.accountId?.[0])}
           >
-            {availableAccounts.map((acc) => (
-              <option key={acc.id} value={acc.id}>
-                {acc.name} ({ACCOUNT_TYPE_LABELS[acc.type]})
-                {acc.isArchived ? ' (Arsip)' : ''}
-              </option>
-            ))}
+            {availableAccounts.map((acc) => {
+              const bal =
+                accountBalances.get(acc.id)?.currentBalance ?? acc.initialBalance;
+              return (
+                <option key={acc.id} value={acc.id}>
+                  {acc.name} ({ACCOUNT_TYPE_LABELS[acc.type]}) —{' '}
+                  {isMasked ? 'Rp •••••••' : formatIdr(bal)}
+                  {acc.isArchived ? ' (Arsip)' : ''}
+                </option>
+              );
+            })}
           </NativeSelect>
+          {selectedAccount ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] px-3 py-2 text-xs">
+              <span className="text-[var(--text-secondary)]">
+                Saldo {selectedAccount.name}:{' '}
+                <MoneyText
+                  amount={selectedAccountBalance}
+                  variant="balance"
+                  masked={isMasked}
+                  size="sm"
+                  className="font-semibold"
+                />
+              </span>
+              {projectedAccountBalance !== null ? (
+                <span className="text-[var(--text-secondary)]">
+                  Estimasi akhir:{' '}
+                  <MoneyText
+                    amount={projectedAccountBalance}
+                    variant={projectedAccountBalance < 0 ? 'expense' : 'balance'}
+                    masked={isMasked}
+                    size="sm"
+                    className="font-semibold"
+                  />
+                </span>
+              ) : null}
+            </div>
+          ) : null}
           {fieldErrors.accountId?.[0] ? (
             <p className="text-xs text-[var(--status-danger-text)]">
               {fieldErrors.accountId[0]}

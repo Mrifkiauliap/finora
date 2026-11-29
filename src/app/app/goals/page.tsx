@@ -551,7 +551,11 @@ export default function GoalsPage() {
           }
           description={
             contribGoal
-              ? `Saldo target saat ini: ${isMasked ? 'Rp •••••••' : `Rp ${contribGoal.currentAmount.toLocaleString('id-ID')}`}`
+              ? `Saldo target: ${isMasked ? 'Rp •••••••' : `Rp ${contribGoal.currentAmount.toLocaleString('id-ID')}`}${
+                  contribMode === 'deposit'
+                    ? ` • Saldo bebas pakai: ${isMasked ? 'Rp •••••••' : `Rp ${(goalsState?.availableBalance ?? 0).toLocaleString('id-ID')}`}`
+                    : ''
+                }`
               : ''
           }
         >

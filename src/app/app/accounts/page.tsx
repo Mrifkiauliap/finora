@@ -37,6 +37,7 @@ import {
   type AccountPreset,
 } from '@/domain/constants';
 import { formatIndonesianDate, getLocalToday } from '@/domain/dates';
+import { formatIdr } from '@/domain/money';
 import { cn } from '@/lib/cn';
 import {
   createAccount,
@@ -790,7 +791,7 @@ export default function AccountsPage() {
                 >
                   {activeAccounts.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.name}
+                      {a.name} — {isMasked ? 'Rp •••••••' : formatIdr(a.currentBalance)}
                     </option>
                   ))}
                 </NativeSelect>
@@ -806,12 +807,74 @@ export default function AccountsPage() {
                 >
                   {activeAccounts.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.name}
+                      {a.name} — {isMasked ? 'Rp •••••••' : formatIdr(a.currentBalance)}
                     </option>
                   ))}
                 </NativeSelect>
               </div>
             </div>
+
+            {(() => {
+              const fromAcc = activeAccounts.find((a) => a.id === fromAccountId);
+              const toAcc = activeAccounts.find((a) => a.id === toAccountId);
+              if (!fromAcc || !toAcc) return null;
+              const fee = transferAdminFee ?? 0;
+              const amt = transferAmount ?? 0;
+              const afterFrom = fromAcc.currentBalance - amt - fee;
+              const afterTo = toAcc.currentBalance + amt;
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-3 text-xs">
+                  <div>
+                    <span className="text-[var(--text-secondary)] block">
+                      Saldo {fromAcc.name}
+                    </span>
+                    <MoneyText
+                      amount={fromAcc.currentBalance}
+                      variant="balance"
+                      masked={isMasked}
+                      size="sm"
+                      className="font-semibold"
+                    />
+                    {amt > 0 ? (
+                      <span className="block mt-0.5 text-[var(--text-secondary)]">
+                        Sisa:{' '}
+                        <MoneyText
+                          amount={afterFrom}
+                          variant={afterFrom < 0 ? 'expense' : 'neutral'}
+                          masked={isMasked}
+                          size="sm"
+                          className="font-semibold"
+                        />
+                      </span>
+                    ) : null}
+                  </div>
+                  <div>
+                    <span className="text-[var(--text-secondary)] block">
+                      Saldo {toAcc.name}
+                    </span>
+                    <MoneyText
+                      amount={toAcc.currentBalance}
+                      variant="balance"
+                      masked={isMasked}
+                      size="sm"
+                      className="font-semibold"
+                    />
+                    {amt > 0 ? (
+                      <span className="block mt-0.5 text-[var(--text-secondary)]">
+                        Menjadi:{' '}
+                        <MoneyText
+                          amount={afterTo}
+                          variant="income"
+                          masked={isMasked}
+                          size="sm"
+                          className="font-semibold"
+                        />
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <CurrencyInput
