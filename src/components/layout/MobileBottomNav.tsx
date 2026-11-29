@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import {
   ArrowLeftRight,
   BarChart3,
+  CalendarDays,
   ChevronRight,
   DatabaseBackup,
   FileSpreadsheet,
@@ -66,6 +67,13 @@ const DRAWER_SECTIONS: Array<{ title: string; items: DrawerMenuItem[] }> = [
         description: 'Jadwal tagihan & pemasukan rutin otomatis',
         icon: Repeat,
         iconToneClass: 'bg-amber-500/15 text-[var(--status-warning)]',
+      },
+      {
+        href: '/app/calendar',
+        label: 'Kalender Keuangan',
+        description: 'Heatmap pengeluaran harian & jadwal tagihan bulanan',
+        icon: CalendarDays,
+        iconToneClass: 'bg-rose-500/15 text-[var(--status-danger-text)]',
       },
       {
         href: '/app/analytics',

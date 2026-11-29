@@ -5,7 +5,7 @@
 export const APP_CONFIG = {
   name: process.env.NEXT_PUBLIC_APP_NAME ?? 'Finora',
   tagline: process.env.NEXT_PUBLIC_APP_TAGLINE ?? 'Your Money, Your Control',
-  version: process.env.NEXT_PUBLIC_APP_VERSION ?? '1.1.2',
+  version: process.env.NEXT_PUBLIC_APP_VERSION ?? '1.2.1',
   dbName: 'FinoraDB',
   dbSchemaVersion: 2,
   backupFormatVersion: 2,

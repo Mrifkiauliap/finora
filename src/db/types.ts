@@ -146,6 +146,10 @@ export interface AppSettingsRecord {
   defaultWarningThresholdPct: number;
   showBalancesMasked: boolean;
   useCalculatorKeypad?: boolean;
+  pinLockEnabled?: boolean;
+  pinHash?: string | null;
+  pinSalt?: string | null;
+  pinAutoLockMinutes?: number;
   lastBackupAt: string | null;
   onboardingCompleted: boolean;
   schemaMetaVersion: number;

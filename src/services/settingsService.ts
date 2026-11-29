@@ -5,8 +5,21 @@ import {
   buildSystemCategories,
 } from '@/db/seed';
 import type { AppSettingsRecord } from '@/db/types';
+import {
+  generatePinSalt,
+  hashPin,
+  isValidPinFormat,
+  verifyPin,
+} from '@/lib/pinCrypto';
 import { UpdateSettingsSchema, type UpdateSettingsInput } from '@/schemas/settingsSchema';
-import { err, mapDexieError, mapZodError, ok, type ServiceResult } from './errors';
+import {
+  err,
+  mapDexieError,
+  mapZodError,
+  ok,
+  ServiceDomainError,
+  type ServiceResult,
+} from './errors';
 
 export async function getSettings(
   database: FinoraDatabase = db
@@ -47,6 +60,133 @@ export async function updateSettings(
       return next;
     });
     return ok(updated);
+  } catch (error) {
+    return mapDexieError(error);
+  }
+}
+
+export async function setAppPin(
+  input: {
+    newPin: string;
+    currentPin?: string;
+    autoLockMinutes?: number;
+  },
+  database: FinoraDatabase = db
+): Promise<ServiceResult<AppSettingsRecord>> {
+  if (!isValidPinFormat(input.newPin)) {
+    return err('VALIDATION_ERROR', 'PIN harus terdiri dari 4 hingga 6 digit angka.', {
+      newPin: ['Gunakan 4–6 digit angka.'],
+    });
+  }
+
+  if (
+    input.autoLockMinutes !== undefined &&
+    (!Number.isInteger(input.autoLockMinutes) ||
+      input.autoLockMinutes < 0 ||
+      input.autoLockMinutes > 120)
+  ) {
+    return err('VALIDATION_ERROR', 'Durasi auto-lock harus antara 0 hingga 120 menit.');
+  }
+
+  try {
+    const salt = generatePinSalt();
+    const hashed = await hashPin(input.newPin, salt);
+
+    const nowIso = new Date().toISOString();
+    const current =
+      (await database.appSettings.get('default')) ?? buildDefaultAppSettings(nowIso);
+
+    if (current.pinLockEnabled && current.pinHash && current.pinSalt) {
+      const currentValid = await verifyPin(
+        input.currentPin ?? '',
+        current.pinSalt,
+        current.pinHash
+      );
+      if (!currentValid) {
+        return err('VALIDATION_ERROR', 'PIN lama tidak cocok.', {
+          currentPin: ['PIN lama salah.'],
+        });
+      }
+    }
+
+    const updated = await database.transaction('rw', database.appSettings, async () => {
+      const latest =
+        (await database.appSettings.get('default')) ?? buildDefaultAppSettings(nowIso);
+      const next: AppSettingsRecord = {
+        ...latest,
+        pinLockEnabled: true,
+        pinHash: hashed,
+        pinSalt: salt,
+        pinAutoLockMinutes: input.autoLockMinutes ?? latest.pinAutoLockMinutes ?? 5,
+        updatedAt: new Date().toISOString(),
+      };
+      await database.appSettings.put(next);
+      return next;
+    });
+
+    return ok(updated);
+  } catch (error) {
+    return mapDexieError(error);
+  }
+}
+
+export async function disableAppPin(
+  currentPin: string,
+  database: FinoraDatabase = db
+): Promise<ServiceResult<AppSettingsRecord>> {
+  try {
+    const nowIso = new Date().toISOString();
+    const current =
+      (await database.appSettings.get('default')) ?? buildDefaultAppSettings(nowIso);
+
+    if (current.pinLockEnabled && current.pinHash && current.pinSalt) {
+      const currentValid = await verifyPin(currentPin, current.pinSalt, current.pinHash);
+      if (!currentValid) {
+        return err('VALIDATION_ERROR', 'PIN saat ini tidak cocok.', {
+          currentPin: ['PIN salah.'],
+        });
+      }
+    }
+
+    const updated = await database.transaction('rw', database.appSettings, async () => {
+      const latest =
+        (await database.appSettings.get('default')) ?? buildDefaultAppSettings(nowIso);
+      const next: AppSettingsRecord = {
+        ...latest,
+        pinLockEnabled: false,
+        pinHash: null,
+        pinSalt: null,
+        updatedAt: new Date().toISOString(),
+      };
+      await database.appSettings.put(next);
+      return next;
+    });
+
+    return ok(updated);
+  } catch (error) {
+    return mapDexieError(error);
+  }
+}
+
+export async function verifyAppPin(
+  pin: string,
+  database: FinoraDatabase = db
+): Promise<ServiceResult<{ valid: boolean }>> {
+  if (!isValidPinFormat(pin)) {
+    return ok({ valid: false });
+  }
+
+  try {
+    const current = await database.appSettings.get('default');
+    if (!current || !current.pinLockEnabled || !current.pinHash || !current.pinSalt) {
+      throw new ServiceDomainError({
+        code: 'BUSINESS_RULE_VIOLATION',
+        message: 'Kunci PIN belum diaktifkan.',
+      });
+    }
+
+    const valid = await verifyPin(pin, current.pinSalt, current.pinHash);
+    return ok({ valid });
   } catch (error) {
     return mapDexieError(error);
   }

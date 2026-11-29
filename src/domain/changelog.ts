@@ -27,6 +27,39 @@ export const CHANGELOG_CHANGE_LABELS: Record<ChangelogChangeType, string> = {
 
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: '1.2.1',
+    date: '2026-11-29',
+    title: 'Kunci Aplikasi PIN Lokal & Kalender Keuangan (Heatmap + Jadwal Tagihan)',
+    summary:
+      'Finora kini dilengkapi kunci aplikasi PIN lokal opsional dengan auto-lock idle serta halaman Kalender Keuangan untuk memantau intensitas belanja harian dan jadwal tagihan berulang dalam satu tampilan bulan.',
+    highlights: [
+      'Kunci PIN Lokal 4–6 Digit',
+      'Auto-Lock Idle',
+      'Kalender Heatmap Pengeluaran',
+      'Penanda Jadwal Tagihan',
+    ],
+    changes: [
+      {
+        type: 'added',
+        title: 'Kunci Aplikasi PIN Lokal (4–6 Digit + Auto-Lock)',
+        description:
+          'Aktifkan atau nonaktifkan kunci PIN secara opsional di Pengaturan (/app/settings). PIN disimpan sebagai hash SHA-256 + salt lokal di IndexedDB, dilengkapi auto-lock saat tidak aktif, cooldown anti-tebak, tombol kunci cepat di header/Command Palette, serta opsi reset darurat bila lupa PIN.',
+      },
+      {
+        type: 'added',
+        title: 'Kalender Keuangan (/app/calendar)',
+        description:
+          'Menampilkan kalender bulanan dengan heatmap intensitas pengeluaran harian, indikator pemasukan dan jadwal tagihan berulang per tanggal, kartu Hari Paling Boros, serta panel detail transaksi untuk setiap tanggal yang dipilih.',
+      },
+      {
+        type: 'improved',
+        title: 'Tata Letak Submenu Pengaturan Lebih Rapi',
+        description:
+          'Halaman Pengaturan (/app/settings) kini dibagi ke dalam 4 submenu terstruktur (Umum, Keamanan, Keuangan, Data & Sistem) agar lebih ringkas dan mudah diakses di desktop maupun HP.',
+      },
+    ],
+  },
+  {
     version: '1.1.2',
     date: '2026-11-29',
     title: 'Riwayat per Akun, Cetak Laporan A4 & Perbaikan Jadwal Berulang',

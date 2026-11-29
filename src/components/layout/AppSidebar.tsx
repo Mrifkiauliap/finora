@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import {
   ArrowLeftRight,
   BarChart3,
+  CalendarDays,
   DatabaseBackup,
   FileSpreadsheet,
   Globe,
@@ -30,6 +31,7 @@ export const PRIMARY_NAV_ITEMS = [
   { href: '/app/budgets', label: 'Anggaran', icon: PieChart },
   { href: '/app/goals', label: 'Target', icon: Target },
   { href: '/app/recurring', label: 'Berulang', icon: Repeat },
+  { href: '/app/calendar', label: 'Kalender', icon: CalendarDays },
   { href: '/app/analytics', label: 'Analitik', icon: BarChart3 },
   { href: '/app/reports', label: 'Laporan', icon: FileSpreadsheet },
 ] as const;

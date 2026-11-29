@@ -10,6 +10,7 @@ export const UpdateSettingsSchema = z
     defaultWarningThresholdPct: WarningThresholdSchema.optional(),
     showBalancesMasked: z.boolean().optional(),
     useCalculatorKeypad: z.boolean().optional(),
+    pinAutoLockMinutes: z.number().int().min(0).max(120).optional(),
   })
   .strict();
 
@@ -23,6 +24,18 @@ export const AppSettingsRecordSchema = z
     defaultWarningThresholdPct: WarningThresholdSchema,
     showBalancesMasked: z.boolean(),
     useCalculatorKeypad: z.boolean().optional(),
+    pinLockEnabled: z.boolean().optional(),
+    pinHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/, 'Format hash PIN tidak valid.')
+      .nullable()
+      .optional(),
+    pinSalt: z
+      .string()
+      .regex(/^[a-f0-9]{32}$/, 'Format salt PIN tidak valid.')
+      .nullable()
+      .optional(),
+    pinAutoLockMinutes: z.number().int().min(0).max(120).optional(),
     lastBackupAt: IsoUtcDatetimeSchema.nullable(),
     onboardingCompleted: z.boolean(),
     schemaMetaVersion: z.number().int().min(1),

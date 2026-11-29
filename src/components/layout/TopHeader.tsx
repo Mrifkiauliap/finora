@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Eye, EyeOff, Moon, Plus, Search, Sun } from 'lucide-react';
+import { Eye, EyeOff, Lock, Moon, Plus, Search, Sun } from 'lucide-react';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { FinoraLogo } from '@/components/shared/FinoraLogo';
 import { Button } from '@/components/ui/Button';
@@ -17,6 +17,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/app/budgets': 'Anggaran Bulanan',
   '/app/goals': 'Target Keuangan',
   '/app/recurring': 'Transaksi Berulang',
+  '/app/calendar': 'Kalender Keuangan',
   '/app/analytics': 'Analitik Keuangan',
   '/app/reports': 'Laporan & Ekspor',
   '/app/sync': 'Sync HP ↔ Laptop',
@@ -27,7 +28,14 @@ const PAGE_TITLES: Record<string, string> = {
 
 export function TopHeader({ onOpenCommand }: { onOpenCommand?: () => void }) {
   const pathname = usePathname();
-  const { resolvedTheme, setThemePreference, isMasked, togglePrivacyMask } = useAppContext();
+  const {
+    resolvedTheme,
+    setThemePreference,
+    isMasked,
+    togglePrivacyMask,
+    isPinLockEnabled,
+    lockAppNow,
+  } = useAppContext();
   const [shortcutLabel, setShortcutLabel] = React.useState('Ctrl K');
 
   React.useEffect(() => {
@@ -90,6 +98,18 @@ export function TopHeader({ onOpenCommand }: { onOpenCommand?: () => void }) {
         >
           <Search className="w-4 h-4" />
         </Button>
+
+        {isPinLockEnabled ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Kunci aplikasi sekarang"
+            title="Kunci Aplikasi (PIN)"
+            onClick={lockAppNow}
+          >
+            <Lock className="w-4 h-4" />
+          </Button>
+        ) : null}
 
         <Button
           variant="ghost"

@@ -1,6 +1,8 @@
 'use client';
 
 import * as React from 'react';
+import { useAppContext } from '@/components/providers/AppProviders';
+import { PinLockOverlay } from '@/components/security/PinLockOverlay';
 import { AppSidebar } from './AppSidebar';
 import { CommandPalette } from './CommandPalette';
 import { DemoModeBanner } from './DemoModeBanner';
@@ -10,6 +12,7 @@ import { SwUpdateBanner } from './SwUpdateBanner';
 import { TopHeader } from './TopHeader';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const { isLocked, unlockApp } = useAppContext();
   const [commandOpen, setCommandOpen] = React.useState(false);
 
   return (
@@ -26,6 +29,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
       <MobileBottomNav />
       <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
+      {isLocked ? <PinLockOverlay onUnlocked={unlockApp} /> : null}
     </div>
   );
 }

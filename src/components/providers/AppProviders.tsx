@@ -22,6 +22,10 @@ interface AppContextValue {
   resolvedTheme: 'dark' | 'light';
   isMasked: boolean;
   useCalculatorKeypad: boolean;
+  isPinLockEnabled: boolean;
+  isLocked: boolean;
+  lockAppNow: () => void;
+  unlockApp: () => void;
   togglePrivacyMask: () => Promise<void>;
   setThemePreference: (theme: ThemePreference) => Promise<void>;
   showToast: (message: string, tone?: ToastTone) => void;
@@ -51,8 +55,82 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const [cappedRuleIds, setCappedRuleIds] = React.useState<string[]>([]);
   const [toasts, setToasts] = React.useState<ToastItem[]>([]);
   const [systemPrefersDark, setSystemPrefersDark] = React.useState(false);
+  const [unlockedSession, setUnlockedSession] = React.useState(false);
+  const prevPinEnabledRef = React.useRef<boolean | null>(null);
+  const lastActivityRef = React.useRef<number>(Date.now());
 
   const settings = useLiveQuery(() => db.appSettings.get('default'), [], undefined);
+  const isPinLockEnabled = Boolean(
+    settings?.pinLockEnabled && settings?.pinHash && settings?.pinSalt
+  );
+  const autoLockMinutes = settings?.pinAutoLockMinutes ?? 5;
+  const isLocked = bootstrapReady && isPinLockEnabled && !unlockedSession;
+
+  React.useEffect(() => {
+    if (!bootstrapReady || settings === undefined) return;
+    if (prevPinEnabledRef.current === null) {
+      prevPinEnabledRef.current = isPinLockEnabled;
+      return;
+    }
+    if (!prevPinEnabledRef.current && isPinLockEnabled) {
+      // Saat user baru saja mengaktifkan PIN dari Pengaturan, jangan langsung mengunci sesi aktif.
+      setUnlockedSession(true);
+      lastActivityRef.current = Date.now();
+    } else if (!isPinLockEnabled) {
+      setUnlockedSession(false);
+    }
+    prevPinEnabledRef.current = isPinLockEnabled;
+  }, [bootstrapReady, settings, isPinLockEnabled]);
+
+  React.useEffect(() => {
+    if (!isPinLockEnabled || !unlockedSession || autoLockMinutes <= 0) return;
+
+    const timeoutMs = autoLockMinutes * 60_000;
+    const markActivity = () => {
+      const now = Date.now();
+      if (now - lastActivityRef.current > 2_000) {
+        lastActivityRef.current = now;
+      }
+    };
+
+    const checkIdle = () => {
+      if (Date.now() - lastActivityRef.current >= timeoutMs) {
+        setUnlockedSession(false);
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkIdle();
+      } else {
+        lastActivityRef.current = Date.now();
+      }
+    };
+
+    window.addEventListener('pointerdown', markActivity, { passive: true });
+    window.addEventListener('keydown', markActivity, { passive: true });
+    window.addEventListener('touchstart', markActivity, { passive: true });
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    const intervalId = window.setInterval(checkIdle, 15_000);
+
+    return () => {
+      window.removeEventListener('pointerdown', markActivity);
+      window.removeEventListener('keydown', markActivity);
+      window.removeEventListener('touchstart', markActivity);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.clearInterval(intervalId);
+    };
+  }, [isPinLockEnabled, unlockedSession, autoLockMinutes]);
+
+  const lockAppNow = React.useCallback(() => {
+    if (!isPinLockEnabled) return;
+    setUnlockedSession(false);
+  }, [isPinLockEnabled]);
+
+  const unlockApp = React.useCallback(() => {
+    lastActivityRef.current = Date.now();
+    setUnlockedSession(true);
+  }, []);
 
   const showToast = React.useCallback((message: string, tone: ToastTone = 'success') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -125,6 +203,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     resolvedTheme,
     isMasked: settings?.showBalancesMasked ?? false,
     useCalculatorKeypad: settings?.useCalculatorKeypad ?? true,
+    isPinLockEnabled,
+    isLocked,
+    lockAppNow,
+    unlockApp,
     togglePrivacyMask,
     setThemePreference,
     showToast,

@@ -9,6 +9,7 @@ import {
   DatabaseBackup,
   HardDrive,
   History,
+  Lock,
   Monitor,
   Moon,
   RefreshCw,
@@ -19,8 +20,10 @@ import {
   Tags,
   Trash2,
   Wallet,
+  type LucideIcon,
 } from 'lucide-react';
 import { useAppContext } from '@/components/providers/AppProviders';
+import { PinSecuritySection } from '@/components/settings/PinSecuritySection';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { TypedConfirmDialog } from '@/components/shared/TypedConfirmDialog';
 import { Badge } from '@/components/ui/Badge';
@@ -40,9 +43,50 @@ import {
 import { loadDemoData } from '@/services/demoDataService';
 import { factoryResetDatabase, updateSettings } from '@/services/settingsService';
 
-export default function SettingsPage() {
-  const { settings, bootstrapReady, setThemePreference, showToast } = useAppContext();
+type SettingsTab = 'general' | 'security' | 'finance' | 'data';
 
+const SETTINGS_TABS: ReadonlyArray<{
+  id: SettingsTab;
+  label: string;
+  description: string;
+  icon: LucideIcon;
+}> = [
+  {
+    id: 'general',
+    label: 'Umum',
+    description: 'Tema, privasi nominal & keypad',
+    icon: SlidersHorizontal,
+  },
+  {
+    id: 'security',
+    label: 'Keamanan',
+    description: 'Kunci PIN lokal & auto-lock',
+    icon: Lock,
+  },
+  {
+    id: 'finance',
+    label: 'Keuangan',
+    description: 'Periode, anggaran & master data',
+    icon: Wallet,
+  },
+  {
+    id: 'data',
+    label: 'Data & Sistem',
+    description: 'Storage, sync, backup & reset',
+    icon: HardDrive,
+  },
+];
+
+export default function SettingsPage() {
+  const {
+    settings,
+    bootstrapReady,
+    isPinLockEnabled,
+    setThemePreference,
+    showToast,
+  } = useAppContext();
+
+  const [activeTab, setActiveTab] = React.useState<SettingsTab>('general');
   const [storageInfo, setStorageInfo] = React.useState<StorageHealthInfo | null>(null);
   const [demoOpen, setDemoOpen] = React.useState(false);
   const [loadingDemo, setLoadingDemo] = React.useState(false);
@@ -50,6 +94,18 @@ export default function SettingsPage() {
   const [reseedDefault, setReseedDefault] = React.useState(true);
   const [resetting, setResetting] = React.useState(false);
   const [thresholdDraft, setThresholdDraft] = React.useState<number>(80);
+
+  React.useEffect(() => {
+    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    if (
+      tabParam === 'general' ||
+      tabParam === 'security' ||
+      tabParam === 'finance' ||
+      tabParam === 'data'
+    ) {
+      setActiveTab(tabParam);
+    }
+  }, []);
 
   React.useEffect(() => {
     if (settings) {
@@ -125,10 +181,12 @@ export default function SettingsPage() {
 
   if (!bootstrapReady || !settings) {
     return (
-      <div className="max-w-3xl mx-auto space-y-4 animate-pulse">
-        <Card className="h-24" />
-        <Card className="h-56" />
-        <Card className="h-48" />
+      <div className="max-w-5xl mx-auto space-y-4 animate-pulse">
+        <Card className="h-20" />
+        <div className="grid grid-cols-1 md:grid-cols-[224px_minmax(0,1fr)] gap-6">
+          <Card className="h-52" />
+          <Card className="h-72" />
+        </div>
       </div>
     );
   }
@@ -139,8 +197,8 @@ export default function SettingsPage() {
   const keypadEnabled = settings.useCalculatorKeypad ?? true;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      {/* Overview Header */}
+    <div className="max-w-5xl mx-auto space-y-5">
+      {/* Compact Header Strip */}
       <Card className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
@@ -148,7 +206,7 @@ export default function SettingsPage() {
           </div>
           <div>
             <h2 className="text-base font-bold text-[var(--text-primary)]">
-              Preferensi & Konfigurasi Lokal
+              Preferensi &amp; Konfigurasi Lokal
             </h2>
             <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               Semua pengaturan tersimpan langsung di perangkat Anda tanpa akun cloud.
@@ -156,6 +214,9 @@ export default function SettingsPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <Badge tone={isPinLockEnabled ? 'success' : 'neutral'}>
+            PIN: {isPinLockEnabled ? 'Aktif' : 'Nonaktif'}
+          </Badge>
           <Badge tone={keypadEnabled ? 'accent' : 'neutral'}>
             Keypad: {keypadEnabled ? 'Aktif' : 'Standar'}
           </Badge>
@@ -165,326 +226,438 @@ export default function SettingsPage() {
         </div>
       </Card>
 
-      {/* Group 1: Appearance & Input */}
-      <Card>
-        <CardHeader>
-          <div>
-            <CardTitle>Tampilan & Input Nominal</CardTitle>
-            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-              Atur tema layar, privasi saldo, dan mode keyboard angka.
-            </p>
-          </div>
-        </CardHeader>
-
-        <div className="divide-y divide-[var(--border-subtle)]">
-          {/* Theme Segmented Control */}
-          <div className="pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-medium text-[var(--text-primary)]">
-                Tema Antarmuka
-              </p>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Pilih mode Terang, Gelap, atau ikuti preferensi perangkat.
-              </p>
-            </div>
-            <div className="inline-flex rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-1 gap-1 self-start sm:self-auto">
-              {(
-                [
-                  { value: 'light', label: 'Terang', Icon: Sun },
-                  { value: 'dark', label: 'Gelap', Icon: Moon },
-                  { value: 'system', label: 'Sistem', Icon: Monitor },
-                ] as const
-              ).map(({ value, label, Icon }) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => void setThemePreference(value as ThemePreference)}
-                  aria-pressed={settings.theme === value}
+      {/* Mobile Horizontal Submenu Pills */}
+      <div
+        role="tablist"
+        aria-label="Kategori Pengaturan"
+        className="md:hidden flex items-center gap-2 overflow-x-auto pb-1"
+      >
+        {SETTINGS_TABS.map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                'inline-flex items-center gap-2 h-9 px-3.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition-colors shrink-0 cursor-pointer',
+                active
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)] border-transparent'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
+              )}
+            >
+              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{tab.label}</span>
+              {tab.id === 'security' && isPinLockEnabled ? (
+                <span
                   className={cn(
-                    'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
-                    settings.theme === value
-                      ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)]'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    'w-1.5 h-1.5 rounded-full',
+                    active ? 'bg-[var(--accent-foreground)]' : 'bg-[var(--status-success)]'
                   )}
+                />
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Main Split Layout: Desktop Left Submenu + Active Right Panel */}
+      <div className="grid grid-cols-1 md:grid-cols-[228px_minmax(0,1fr)] gap-6 items-start">
+        <aside className="hidden md:block md:sticky md:top-22">
+          <Card className="p-2">
+            <nav aria-label="Submenu Pengaturan" className="space-y-1">
+              {SETTINGS_TABS.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={cn(
+                      'w-full flex items-start gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer',
+                      active
+                        ? 'bg-emerald-500/15 text-[var(--accent-primary)]'
+                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+                    )}
+                  >
+                    <Icon
+                      className={cn(
+                        'w-4 h-4 shrink-0 mt-0.5',
+                        active ? 'text-[var(--accent-primary)]' : 'text-[var(--text-secondary)]'
+                      )}
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold truncate">{tab.label}</span>
+                        {tab.id === 'security' ? (
+                          <span
+                            className={cn(
+                              'text-[10px] font-semibold px-1.5 py-0.5 rounded-full',
+                              isPinLockEnabled
+                                ? 'bg-green-500/15 text-[var(--status-success)]'
+                                : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                            )}
+                          >
+                            {isPinLockEnabled ? 'ON' : 'OFF'}
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+                        {tab.description}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </nav>
+          </Card>
+        </aside>
+
+        <div className="min-w-0 space-y-6">
+          {/* Submenu 1: Umum (Appearance & Input) */}
+          {activeTab === 'general' ? (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Tampilan &amp; Input Nominal</CardTitle>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                    Atur tema layar, privasi saldo, dan mode keyboard angka.
+                  </p>
+                </div>
+              </CardHeader>
+
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {/* Theme Segmented Control */}
+                <div className="pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium text-[var(--text-primary)]">
+                      Tema Antarmuka
+                    </p>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                      Pilih mode Terang, Gelap, atau ikuti preferensi perangkat.
+                    </p>
+                  </div>
+                  <div className="inline-flex rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-1 gap-1 self-start sm:self-auto">
+                    {(
+                      [
+                        { value: 'light', label: 'Terang', Icon: Sun },
+                        { value: 'dark', label: 'Gelap', Icon: Moon },
+                        { value: 'system', label: 'Sistem', Icon: Monitor },
+                      ] as const
+                    ).map(({ value, label, Icon }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => void setThemePreference(value as ThemePreference)}
+                        aria-pressed={settings.theme === value}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
+                          settings.theme === value
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)]'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        )}
+                      >
+                        <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Privacy Mask */}
+                <div className="py-5 flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-medium text-[var(--text-primary)]">
+                      Sembunyikan Nominal Saldo (Privacy Mask)
+                    </p>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                      Menyamarkan angka keuangan saat membuka Finora di tempat umum.
+                    </p>
+                  </div>
+                  <Switch
+                    aria-label="Sembunyikan nominal saldo secara default"
+                    checked={settings.showBalancesMasked}
+                    onCheckedChange={(checked) =>
+                      void updateSettings({ showBalancesMasked: checked })
+                    }
+                  />
+                </div>
+
+                {/* Calculator Keypad Toggle */}
+                <div className="pt-5 flex items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-[var(--accent-primary)] flex items-center justify-center shrink-0 mt-0.5">
+                      <Calculator className="w-4 h-4" aria-hidden="true" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-[var(--text-primary)]">
+                        Keypad Kalkulator Nominal (ala GoPay)
+                      </p>
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                        Di HP, mengetuk kolom nominal otomatis membuka keypad kalkulator (+, −, ×, ÷, 000). Di desktop, tombol kalkulator muncul di sisi input.
+                      </p>
+                    </div>
+                  </div>
+                  <Switch
+                    aria-label="Aktifkan keypad kalkulator untuk input nominal"
+                    checked={keypadEnabled}
+                    onCheckedChange={(checked) => void handleToggleCalculatorKeypad(checked)}
+                  />
+                </div>
+              </div>
+            </Card>
+          ) : null}
+
+          {/* Submenu 2: Keamanan (PIN Lock) */}
+          {activeTab === 'security' ? <PinSecuritySection /> : null}
+
+          {/* Submenu 3: Keuangan */}
+          {activeTab === 'finance' ? (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Preferensi Keuangan &amp; Pengelolaan</CardTitle>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                    Pengaturan periode mingguan, batas anggaran, dan master data akun/kategori.
+                  </p>
+                </div>
+                <Badge tone="neutral">IDR (Rp)</Badge>
+              </CardHeader>
+
+              <div className="divide-y divide-[var(--border-subtle)]">
+                <div className="pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <label
+                      htmlFor="set-week"
+                      className="text-sm font-medium text-[var(--text-primary)]"
+                    >
+                      Hari Awal Minggu
+                    </label>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                      Digunakan untuk kalender keuangan dan pengelompokan mingguan.
+                    </p>
+                  </div>
+                  <NativeSelect
+                    id="set-week"
+                    value={String(settings.firstDayOfWeek)}
+                    onChange={(e) =>
+                      void updateSettings({
+                        firstDayOfWeek: e.target.value === '0' ? 0 : 1,
+                      })
+                    }
+                    className="sm:w-44"
+                  >
+                    <option value="1">Senin</option>
+                    <option value="0">Minggu</option>
+                  </NativeSelect>
+                </div>
+
+                <div className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <label
+                      htmlFor="set-thresh"
+                      className="text-sm font-medium text-[var(--text-primary)]"
+                    >
+                      Ambang Peringatan Anggaran Default (%)
+                    </label>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                      Rentang 50% – 95% (default 80%).
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="set-thresh"
+                      type="number"
+                      min={50}
+                      max={95}
+                      value={thresholdDraft}
+                      onChange={(e) => setThresholdDraft(Number(e.target.value))}
+                      className="w-24"
+                    />
+                    <Button size="sm" variant="secondary" onClick={() => void handleThresholdSave()}>
+                      Simpan
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Link
+                    href="/app/accounts"
+                    className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                        <Wallet className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                          Akun &amp; Dompet
+                        </p>
+                        <p className="text-xs text-[var(--text-secondary)] truncate">
+                          Bank, e-wallet &amp; transfer
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+                  </Link>
+
+                  <Link
+                    href="/app/categories"
+                    className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-sky-500/15 text-[var(--chart-3)] flex items-center justify-center shrink-0">
+                        <Tags className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                          Kategori Transaksi
+                        </p>
+                        <p className="text-xs text-[var(--text-secondary)] truncate">
+                          Ikon, warna &amp; arsip kategori
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+                  </Link>
+                </div>
+              </div>
+            </Card>
+          ) : null}
+
+          {/* Submenu 4: Data & Sistem */}
+          {activeTab === 'data' ? (
+            <div className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <HardDrive className="w-5 h-5 text-[var(--accent-primary)]" aria-hidden="true" />
+                    <CardTitle>Penyimpanan Lokal &amp; Data</CardTitle>
+                  </div>
+                  <Badge tone={storageInfo?.persisted ? 'success' : 'neutral'}>
+                    {storageInfo?.persisted ? 'Persisten' : 'Standar Browser'}
+                  </Badge>
+                </CardHeader>
+
+                <div className="space-y-5 text-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-4">
+                    <div>
+                      <p className="text-xs text-[var(--text-secondary)]">Estimasi Terpakai</p>
+                      <p className="font-semibold tabular-nums mt-0.5">
+                        {formatMb(storageInfo?.usageBytes ?? null)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-[var(--text-secondary)]">Kuota Browser</p>
+                      <p className="font-semibold tabular-nums mt-0.5">
+                        {formatMb(storageInfo?.quotaBytes ?? null)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Button variant="secondary" onClick={() => void handleRequestPersist()}>
+                      <ShieldCheck className="w-4 h-4" />
+                      Minta Penyimpanan Persisten
+                    </Button>
+                    <Link
+                      href="/app/sync"
+                      className="inline-flex items-center gap-2 h-10 px-4 rounded-[10px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] font-medium text-sm"
+                    >
+                      <RefreshCw className="w-4 h-4 text-[var(--accent-primary)]" />
+                      Sync HP ↔ Laptop (P2P)
+                    </Link>
+                    <Link
+                      href="/app/settings/backup"
+                      className="inline-flex items-center gap-2 h-10 px-4 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm"
+                    >
+                      <DatabaseBackup className="w-4 h-4" />
+                      Backup &amp; Restore JSON
+                    </Link>
+                  </div>
+
+                  <div className="pt-4 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-medium text-[var(--text-primary)]">
+                          Data Contoh (Mode Coba)
+                        </p>
+                        <Badge tone="accent">Demo</Badge>
+                      </div>
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                        Isi database lokal dengan akun BSI, Bank Jago, GoPay, Dana, dan 3 bulan transaksi contoh.
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      onClick={() => setDemoOpen(true)}
+                      className="shrink-0 self-start sm:self-auto"
+                    >
+                      <Sparkles className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
+                      Muat Data Contoh
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--bg-elevated)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                    <History className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                        Tentang Finora v{APP_VERSION}
+                      </h3>
+                      <Badge tone="neutral">FinoraDB v{CURRENT_DB_SCHEMA_VERSION}</Badge>
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                      Lihat catatan rilis, fitur baru, dan perbaikan di setiap versi aplikasi.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href="/app/changelog"
+                  className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[10px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] font-medium text-sm shrink-0"
                 >
-                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
+                  <History className="w-4 h-4 text-[var(--accent-primary)]" />
+                  Lihat Changelog
+                </Link>
+              </Card>
 
-          {/* Privacy Mask */}
-          <div className="py-5 flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-medium text-[var(--text-primary)]">
-                Sembunyikan Nominal Saldo (Privacy Mask)
-              </p>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Menyamarkan angka keuangan saat membuka Finora di tempat umum.
-              </p>
-            </div>
-            <Switch
-              aria-label="Sembunyikan nominal saldo secara default"
-              checked={settings.showBalancesMasked}
-              onCheckedChange={(checked) => void updateSettings({ showBalancesMasked: checked })}
-            />
-          </div>
-
-          {/* Calculator Keypad Toggle */}
-          <div className="pt-5 flex items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-[var(--accent-primary)] flex items-center justify-center shrink-0 mt-0.5">
-                <Calculator className="w-4 h-4" aria-hidden="true" />
-              </div>
-              <div>
-                <p className="text-sm font-medium text-[var(--text-primary)]">
-                  Keypad Kalkulator Nominal (ala GoPay)
+              <Card className="border-red-500/40">
+                <CardHeader>
+                  <div className="flex items-center gap-2 text-[var(--status-danger-text)]">
+                    <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+                    <CardTitle className="text-[var(--status-danger-text)]">Zona Bahaya</CardTitle>
+                  </div>
+                </CardHeader>
+                <p className="text-sm text-[var(--text-secondary)] mb-4">
+                  Menghapus seluruh transaksi, akun, anggaran, target, jadwal berulang, dan kategori kustom dari browser ini secara permanen. Buatlah Backup JSON terlebih dahulu bila Anda masih membutuhkan data tersebut.
                 </p>
-                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                  Di HP, mengetuk kolom nominal otomatis membuka keypad kalkulator (+, −, ×, ÷, 000). Di desktop, tombol kalkulator muncul di sisi input.
-                </p>
-              </div>
+                <label className="flex items-center gap-2.5 text-xs text-[var(--text-secondary)] mb-4 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={reseedDefault}
+                    onChange={(e) => setReseedDefault(e.target.checked)}
+                  />
+                  <span>Siapkan ulang kategori &amp; akun bawaan setelah reset</span>
+                </label>
+                <Button variant="destructive" onClick={() => setResetOpen(true)}>
+                  <Trash2 className="w-4 h-4" />
+                  Hapus Semua Data Lokal
+                </Button>
+              </Card>
             </div>
-            <Switch
-              aria-label="Aktifkan keypad kalkulator untuk input nominal"
-              checked={keypadEnabled}
-              onCheckedChange={(checked) => void handleToggleCalculatorKeypad(checked)}
-            />
-          </div>
+          ) : null}
         </div>
-      </Card>
-
-      {/* Group 2: Financial Preferences & Shortcuts */}
-      <Card>
-        <CardHeader>
-          <div>
-            <CardTitle>Preferensi Keuangan & Pengelolaan</CardTitle>
-            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-              Pengaturan periode mingguan, batas anggaran, dan master data akun/kategori.
-            </p>
-          </div>
-          <Badge tone="neutral">IDR (Rp)</Badge>
-        </CardHeader>
-
-        <div className="divide-y divide-[var(--border-subtle)]">
-          <div className="pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <label htmlFor="set-week" className="text-sm font-medium text-[var(--text-primary)]">
-                Hari Awal Minggu
-              </label>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Digunakan untuk pengelompokan periode mingguan.
-              </p>
-            </div>
-            <NativeSelect
-              id="set-week"
-              value={String(settings.firstDayOfWeek)}
-              onChange={(e) =>
-                void updateSettings({
-                  firstDayOfWeek: e.target.value === '0' ? 0 : 1,
-                })
-              }
-              className="sm:w-44"
-            >
-              <option value="1">Senin</option>
-              <option value="0">Minggu</option>
-            </NativeSelect>
-          </div>
-
-          <div className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <label htmlFor="set-thresh" className="text-sm font-medium text-[var(--text-primary)]">
-                Ambang Peringatan Anggaran Default (%)
-              </label>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Rentang 50% – 95% (default 80%).
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Input
-                id="set-thresh"
-                type="number"
-                min={50}
-                max={95}
-                value={thresholdDraft}
-                onChange={(e) => setThresholdDraft(Number(e.target.value))}
-                className="w-24"
-              />
-              <Button size="sm" variant="secondary" onClick={() => void handleThresholdSave()}>
-                Simpan
-              </Button>
-            </div>
-          </div>
-
-          <div className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Link
-              href="/app/accounts"
-              className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 transition-colors"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-                  <Wallet className="w-4 h-4" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                    Akun & Dompet
-                  </p>
-                  <p className="text-xs text-[var(--text-secondary)] truncate">
-                    Bank, e-wallet & transfer
-                  </p>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
-            </Link>
-
-            <Link
-              href="/app/categories"
-              className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 transition-colors"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-sky-500/15 text-[var(--chart-3)] flex items-center justify-center shrink-0">
-                  <Tags className="w-4 h-4" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                    Kategori Transaksi
-                  </p>
-                  <p className="text-xs text-[var(--text-secondary)] truncate">
-                    Ikon, warna & arsip kategori
-                  </p>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
-            </Link>
-          </div>
-        </div>
-      </Card>
-
-      {/* Group 3: Storage & Data */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <HardDrive className="w-5 h-5 text-[var(--accent-primary)]" aria-hidden="true" />
-            <CardTitle>Penyimpanan Lokal & Data</CardTitle>
-          </div>
-          <Badge tone={storageInfo?.persisted ? 'success' : 'neutral'}>
-            {storageInfo?.persisted ? 'Persisten' : 'Standar Browser'}
-          </Badge>
-        </CardHeader>
-
-        <div className="space-y-5 text-sm">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-4">
-            <div>
-              <p className="text-xs text-[var(--text-secondary)]">Estimasi Terpakai</p>
-              <p className="font-semibold tabular-nums mt-0.5">
-                {formatMb(storageInfo?.usageBytes ?? null)}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-[var(--text-secondary)]">Kuota Browser</p>
-              <p className="font-semibold tabular-nums mt-0.5">
-                {formatMb(storageInfo?.quotaBytes ?? null)}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button variant="secondary" onClick={() => void handleRequestPersist()}>
-              <ShieldCheck className="w-4 h-4" />
-              Minta Penyimpanan Persisten
-            </Button>
-            <Link
-              href="/app/sync"
-              className="inline-flex items-center gap-2 h-10 px-4 rounded-[10px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] font-medium text-sm"
-            >
-              <RefreshCw className="w-4 h-4 text-[var(--accent-primary)]" />
-              Sync HP ↔ Laptop (P2P)
-            </Link>
-            <Link
-              href="/app/settings/backup"
-              className="inline-flex items-center gap-2 h-10 px-4 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm"
-            >
-              <DatabaseBackup className="w-4 h-4" />
-              Backup & Restore JSON
-            </Link>
-          </div>
-
-          <div className="pt-4 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="text-sm font-medium text-[var(--text-primary)]">
-                  Data Contoh (Mode Coba)
-                </p>
-                <Badge tone="accent">Demo</Badge>
-              </div>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Isi database lokal dengan akun BSI, Bank Jago, GoPay, Dana, dan 3 bulan transaksi contoh.
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              onClick={() => setDemoOpen(true)}
-              className="shrink-0 self-start sm:self-auto"
-            >
-              <Sparkles className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
-              Muat Data Contoh
-            </Button>
-          </div>
-        </div>
-      </Card>
-
-      {/* Group 4: Version / Changelog & Danger Zone */}
-      <div className="grid grid-cols-1 gap-6">
-        <Card className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[var(--bg-elevated)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-              <History className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm font-bold text-[var(--text-primary)]">
-                  Tentang Finora v{APP_VERSION}
-                </h3>
-                <Badge tone="neutral">FinoraDB v{CURRENT_DB_SCHEMA_VERSION}</Badge>
-              </div>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Lihat catatan rilis, fitur baru, dan perbaikan di setiap versi aplikasi.
-              </p>
-            </div>
-          </div>
-          <Link
-            href="/app/changelog"
-            className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[10px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] font-medium text-sm shrink-0"
-          >
-            <History className="w-4 h-4 text-[var(--accent-primary)]" />
-            Lihat Changelog
-          </Link>
-        </Card>
-
-        <Card className="border-red-500/40">
-          <CardHeader>
-            <div className="flex items-center gap-2 text-[var(--status-danger-text)]">
-              <AlertTriangle className="w-5 h-5" aria-hidden="true" />
-              <CardTitle className="text-[var(--status-danger-text)]">Zona Bahaya</CardTitle>
-            </div>
-          </CardHeader>
-          <p className="text-sm text-[var(--text-secondary)] mb-4">
-            Menghapus seluruh transaksi, akun, anggaran, target, jadwal berulang, dan kategori kustom dari browser ini secara permanen. Buatlah Backup JSON terlebih dahulu bila Anda masih membutuhkan data tersebut.
-          </p>
-          <label className="flex items-center gap-2.5 text-xs text-[var(--text-secondary)] mb-4 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={reseedDefault}
-              onChange={(e) => setReseedDefault(e.target.checked)}
-            />
-            <span>Siapkan ulang kategori & akun bawaan setelah reset</span>
-          </label>
-          <Button variant="destructive" onClick={() => setResetOpen(true)}>
-            <Trash2 className="w-4 h-4" />
-            Hapus Semua Data Lokal
-          </Button>
-        </Card>
       </div>
 
       <ConfirmDialog

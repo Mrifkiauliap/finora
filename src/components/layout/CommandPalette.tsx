@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeftRight,
   BarChart3,
+  CalendarDays,
   DatabaseBackup,
   Eye,
   EyeOff,
@@ -13,6 +14,7 @@ import {
   Globe,
   History,
   LayoutDashboard,
+  Lock,
   Moon,
   PieChart,
   Plus,
@@ -51,7 +53,14 @@ export function CommandPalette({
   onOpenChange: (open: boolean) => void;
 }) {
   const router = useRouter();
-  const { resolvedTheme, setThemePreference, isMasked, togglePrivacyMask } = useAppContext();
+  const {
+    resolvedTheme,
+    setThemePreference,
+    isMasked,
+    togglePrivacyMask,
+    isPinLockEnabled,
+    lockAppNow,
+  } = useAppContext();
   const [query, setQuery] = React.useState('');
   const [activeIndex, setActiveIndex] = React.useState(0);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -118,6 +127,18 @@ export function CommandPalette({
         icon: RefreshCw,
         onSelect: () => router.push('/app/sync'),
       },
+      ...(isPinLockEnabled
+        ? [
+            {
+              id: 'quick-lock-app',
+              group: 'Aksi Cepat' as const,
+              label: 'Kunci Aplikasi Sekarang (PIN)',
+              keywords: ['pin', 'lock', 'kunci', 'keamanan'],
+              icon: Lock,
+              onSelect: () => lockAppNow(),
+            },
+          ]
+        : []),
       {
         id: 'nav-dashboard',
         group: 'Navigasi',
@@ -165,6 +186,14 @@ export function CommandPalette({
         keywords: ['rutin', 'tagihan', 'langganan'],
         icon: Repeat,
         onSelect: () => router.push('/app/recurring'),
+      },
+      {
+        id: 'nav-calendar',
+        group: 'Navigasi',
+        label: 'Kalender Keuangan',
+        keywords: ['kalender', 'heatmap', 'jadwal', 'tagihan', 'tanggal'],
+        icon: CalendarDays,
+        onSelect: () => router.push('/app/calendar'),
       },
       {
         id: 'nav-analytics',
@@ -215,7 +244,15 @@ export function CommandPalette({
         onSelect: () => router.push('/'),
       },
     ],
-    [isMasked, resolvedTheme, router, setThemePreference, togglePrivacyMask]
+    [
+      isMasked,
+      isPinLockEnabled,
+      lockAppNow,
+      resolvedTheme,
+      router,
+      setThemePreference,
+      togglePrivacyMask,
+    ]
   );
 
   const filteredItems = React.useMemo(() => {
