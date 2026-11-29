@@ -98,6 +98,8 @@ export async function exportBackupJson(
         database.financialGoals,
         database.goalContributions,
         database.recurringTransactions,
+        database.debts,
+        database.debtPayments,
         database.appSettings,
       ],
       async (): Promise<BackupPayloadV2> => {
@@ -110,6 +112,8 @@ export async function exportBackupJson(
           financialGoals,
           goalContributions,
           recurringTransactions,
+          debts,
+          debtPayments,
           currentSettings,
         ] = await Promise.all([
           database.accounts.toArray(),
@@ -120,6 +124,8 @@ export async function exportBackupJson(
           database.financialGoals.toArray(),
           database.goalContributions.toArray(),
           database.recurringTransactions.toArray(),
+          database.debts.toArray(),
+          database.debtPayments.toArray(),
           database.appSettings.get('default'),
         ]);
 
@@ -140,6 +146,8 @@ export async function exportBackupJson(
           financialGoals,
           goalContributions,
           recurringTransactions,
+          debts,
+          debtPayments,
           appSettings: [updatedSettings],
         };
       }
@@ -462,10 +470,14 @@ export async function applyRestore(
         database.financialGoals,
         database.goalContributions,
         database.recurringTransactions,
+        database.debts,
+        database.debtPayments,
         database.appSettings,
       ],
       async (): Promise<RestoreSummary> => {
         const p = envelope.payload;
+        const incomingDebts = p.debts ?? [];
+        const incomingDebtPayments = p.debtPayments ?? [];
 
         if (options.mode === 'replace') {
           await Promise.all([
@@ -477,6 +489,8 @@ export async function applyRestore(
             database.financialGoals.clear(),
             database.goalContributions.clear(),
             database.recurringTransactions.clear(),
+            database.debts.clear(),
+            database.debtPayments.clear(),
             database.appSettings.clear(),
           ]);
 
@@ -493,6 +507,12 @@ export async function applyRestore(
           }
           if (p.recurringTransactions.length > 0) {
             await database.recurringTransactions.bulkAdd(p.recurringTransactions);
+          }
+          if (incomingDebts.length > 0) {
+            await database.debts.bulkAdd(incomingDebts);
+          }
+          if (incomingDebtPayments.length > 0) {
+            await database.debtPayments.bulkAdd(incomingDebtPayments);
           }
           if (p.appSettings.length > 0) {
             await database.appSettings.bulkAdd(
@@ -766,6 +786,41 @@ export async function applyRestore(
                 status: nextStatus,
               });
             }
+          }
+        }
+
+        // 5b. Debts & Debt Payments
+        const localDebtIds = new Set(
+          (await database.debts.toArray()).map((d) => d.id)
+        );
+        for (const d of incomingDebts) {
+          if (localDebtIds.has(d.id)) {
+            if (overwrite) {
+              await database.debts.put(d);
+            } else {
+              skippedCount += 1;
+            }
+          } else {
+            await database.debts.add(d);
+          }
+        }
+
+        const localDebtPaymentIds = new Set(
+          (await database.debtPayments.toArray()).map((dp) => dp.id)
+        );
+        for (const dp of incomingDebtPayments) {
+          const normalizedPayment = {
+            ...dp,
+            accountId: dp.accountId ? resolveAccountId(dp.accountId) : null,
+          };
+          if (localDebtPaymentIds.has(dp.id)) {
+            if (overwrite) {
+              await database.debtPayments.put(normalizedPayment);
+            } else {
+              skippedCount += 1;
+            }
+          } else {
+            await database.debtPayments.add(normalizedPayment);
           }
         }
 

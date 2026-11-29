@@ -20,6 +20,12 @@ import {
   calculateNetBalance,
   calculateTotalAllocatedSavings,
 } from '@/domain/financeCalculators';
+import {
+  calculateFinancialHealthScore,
+  calculateSafeToSpend,
+  type FinancialHealthResult,
+  type SafeToSpendResult,
+} from '@/domain/financialHealth';
 import { MonthStringSchema } from '@/schemas/commonSchema';
 import { mapDexieError, mapZodError, ok, type ServiceResult } from './errors';
 
@@ -45,6 +51,8 @@ export interface DashboardSummary {
   activeGoals: GoalView[];
   recentTransactions: TransactionView[];
   cashflowTrend6Months: MonthlyCashflowPoint[];
+  safeToSpend: SafeToSpendResult;
+  financialHealth: FinancialHealthResult;
   totalTransactionCount: number;
   shouldRemindBackup: boolean;
 }
@@ -67,6 +75,7 @@ export async function getDashboardSummary(
       accountTransfers,
       monthBudgets,
       goals,
+      recurringRules,
       settings,
     ] = await Promise.all([
       database.transactions.toArray(),
@@ -75,6 +84,7 @@ export async function getDashboardSummary(
       database.accountTransfers.toArray(),
       database.budgets.where('month').equals(month).toArray(),
       database.financialGoals.toArray(),
+      database.recurringTransactions.toArray(),
       database.appSettings.get('default'),
     ]);
 
@@ -214,6 +224,22 @@ export async function getDashboardSummary(
       }
     }
 
+    const safeToSpend = calculateSafeToSpend({
+      availableBalance,
+      recurringRules,
+      month,
+      today,
+    });
+
+    const financialHealth = calculateFinancialHealthScore({
+      monthlyIncome: monthCashflow.totalIncome,
+      monthlyExpense: monthCashflow.totalExpense,
+      savingsRatePct: monthCashflow.savingsRatePct,
+      budgets: evaluatedBudgets,
+      activeGoals,
+      totalTransactionCount,
+    });
+
     return ok({
       month,
       netBalance,
@@ -228,6 +254,8 @@ export async function getDashboardSummary(
       activeGoals,
       recentTransactions,
       cashflowTrend6Months,
+      safeToSpend,
+      financialHealth,
       totalTransactionCount,
       shouldRemindBackup,
     });

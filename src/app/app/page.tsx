@@ -8,12 +8,15 @@ import {
   ArrowDownLeft,
   ArrowRight,
   ArrowUpRight,
+  CalendarClock,
   ChevronLeft,
   ChevronRight,
   DatabaseBackup,
+  HeartPulse,
   Percent,
   PiggyBank,
   Plus,
+  ShieldCheck,
   Sparkles,
   Wallet,
 } from 'lucide-react';
@@ -66,9 +69,10 @@ export default function DashboardPage() {
         db.budgets.count(),
         db.financialGoals.count(),
         db.categories.count(),
+        db.recurringTransactions.count(),
       ]),
     [],
-    [0, 0, 0, 0, 0, 0]
+    [0, 0, 0, 0, 0, 0, 0]
   );
 
   const queryState = useLiveQuery(async (): Promise<{
@@ -265,6 +269,151 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Safe-to-Spend & Financial Health Score */}
+      {!loading && summary && !isEmptyState ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+          {/* Safe-to-Spend Card */}
+          <Card className="p-5 flex flex-col justify-between gap-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                    Safe-to-Spend (Aman Dibelanjakan)
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                    Saldo tersedia dikurangi jadwal tagihan berulang sisa bulan ini
+                  </p>
+                </div>
+              </div>
+              <Badge tone={summary.safeToSpend.safeToSpend < 0 ? 'danger' : 'accent'}>
+                {summary.safeToSpend.remainingDaysInMonth > 0
+                  ? `${summary.safeToSpend.remainingDaysInMonth} hari lagi`
+                  : 'Akhir periode'}
+              </Badge>
+            </div>
+
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <MoneyText
+                amount={summary.safeToSpend.safeToSpend}
+                variant={summary.safeToSpend.safeToSpend < 0 ? 'expense' : 'balance'}
+                masked={isMasked}
+                size="lg"
+                className="text-2xl font-bold"
+              />
+              {summary.safeToSpend.dailyAllowance > 0 ? (
+                <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)] tabular-nums">
+                  Batas harian:{' '}
+                  <MoneyText
+                    amount={summary.safeToSpend.dailyAllowance}
+                    masked={isMasked}
+                    size="sm"
+                    className="font-bold text-[var(--accent-primary)]"
+                  />
+                  /hari
+                </span>
+              ) : null}
+            </div>
+
+            <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarClock className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
+                Tagihan tersisa ({summary.safeToSpend.upcomingBillsCount} jadwal):{' '}
+                <MoneyText
+                  amount={summary.safeToSpend.upcomingBillsTotal}
+                  variant={summary.safeToSpend.upcomingBillsTotal > 0 ? 'expense' : 'neutral'}
+                  masked={isMasked}
+                  size="sm"
+                  className="font-semibold"
+                />
+              </span>
+              <Link
+                href="/app/calendar"
+                className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
+              >
+                Lihat Kalender <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+          </Card>
+
+          {/* Financial Health Score Card */}
+          <Card className="p-5 flex flex-col justify-between gap-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                  <HeartPulse className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                    Skor Kesehatan Keuangan
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                    {summary.financialHealth.summary}
+                  </p>
+                </div>
+              </div>
+
+              {summary.financialHealth.overallScore !== null ? (
+                <div className="text-right shrink-0">
+                  <p className="text-xl font-bold tabular-nums text-[var(--text-primary)]">
+                    {summary.financialHealth.overallScore}
+                    <span className="text-xs font-normal text-[var(--text-secondary)]"> / 100</span>
+                  </p>
+                  <Badge
+                    tone={
+                      summary.financialHealth.overallScore >= 80
+                        ? 'success'
+                        : summary.financialHealth.overallScore >= 65
+                        ? 'accent'
+                        : summary.financialHealth.overallScore >= 45
+                        ? 'warning'
+                        : 'danger'
+                    }
+                  >
+                    {summary.financialHealth.grade}
+                  </Badge>
+                </div>
+              ) : (
+                <Badge tone="neutral">Belum Tersedia</Badge>
+              )}
+            </div>
+
+            {summary.financialHealth.pillars.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {summary.financialHealth.pillars.map((pillar) => (
+                  <div
+                    key={pillar.key}
+                    className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-2.5 space-y-1.5"
+                    title={pillar.detail}
+                  >
+                    <div className="flex items-center justify-between gap-1 text-xs">
+                      <span className="font-medium text-[var(--text-secondary)] truncate">
+                        {pillar.label}
+                      </span>
+                      <span className="font-bold tabular-nums text-[var(--text-primary)]">
+                        {pillar.score}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[var(--accent-primary)] transition-all"
+                        style={{ width: `${pillar.score}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            <p className="text-[11px] text-[var(--text-muted)]">
+              {summary.financialHealth.formulaNote}
+            </p>
+          </Card>
+        </div>
+      ) : null}
 
       {/* Accounts Strip */}
       {!loading && summary && summary.accounts.length > 0 ? (

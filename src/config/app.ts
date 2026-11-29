@@ -5,9 +5,9 @@
 export const APP_CONFIG = {
   name: process.env.NEXT_PUBLIC_APP_NAME ?? 'Finora',
   tagline: process.env.NEXT_PUBLIC_APP_TAGLINE ?? 'Your Money, Your Control',
-  version: process.env.NEXT_PUBLIC_APP_VERSION ?? '1.2.1',
+  version: process.env.NEXT_PUBLIC_APP_VERSION ?? '1.3.0',
   dbName: 'FinoraDB',
-  dbSchemaVersion: 2,
+  dbSchemaVersion: 3,
   backupFormatVersion: 2,
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://finora.vercel.app',
   locale: 'id-ID' as const,

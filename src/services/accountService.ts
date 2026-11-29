@@ -5,7 +5,14 @@ import type {
   AccountTransferView,
   AccountType,
   AccountView,
+  TransactionRecord,
+  TransactionType,
 } from '@/db/types';
+import {
+  ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD,
+  MAX_IDR_AMOUNT,
+} from '@/domain/constants';
+import { getLocalToday, isValidCalendarDate } from '@/domain/dates';
 import { calculateAccountBalances } from '@/domain/financeCalculators';
 import {
   CreateAccountSchema,
@@ -482,6 +489,133 @@ export async function deleteAccountTransfer(
     }
     await database.accountTransfers.delete(id);
     return ok({ deletedId: id });
+  } catch (error) {
+    return mapDexieError(error);
+  }
+}
+
+export async function reconcileAccountBalance(
+  input: {
+    accountId: string;
+    actualBalance: number;
+    categoryId?: string;
+    date?: string;
+    note?: string;
+  },
+  database: FinoraDatabase = db
+): Promise<
+  ServiceResult<{
+    adjusted: boolean;
+    diff: number;
+    transaction: TransactionRecord | null;
+  }>
+> {
+  if (
+    !Number.isSafeInteger(input.actualBalance) ||
+    Math.abs(input.actualBalance) > MAX_IDR_AMOUNT
+  ) {
+    return err('VALIDATION_ERROR', 'Nominal saldo asli tidak valid.', {
+      actualBalance: ['Masukkan angka bulat IDR yang valid.'],
+    });
+  }
+
+  const targetDate = input.date ?? getLocalToday();
+  if (!isValidCalendarDate(targetDate)) {
+    return err('VALIDATION_ERROR', 'Format tanggal penyesuaian tidak valid.');
+  }
+
+  try {
+    const result = await database.transaction(
+      'rw',
+      database.accounts,
+      database.transactions,
+      database.accountTransfers,
+      database.categories,
+      async () => {
+        const account = await database.accounts.get(input.accountId);
+        if (!account) {
+          throw new ServiceDomainError({
+            code: 'NOT_FOUND',
+            message: 'Akun tidak ditemukan.',
+          });
+        }
+        if (account.isArchived) {
+          throw new ServiceDomainError({
+            code: 'BUSINESS_RULE_VIOLATION',
+            message: 'Akun yang diarsipkan tidak dapat disesuaikan saldonya.',
+          });
+        }
+
+        const [allAccounts, allTxs, allTransfers, categories] = await Promise.all([
+          database.accounts.toArray(),
+          database.transactions.toArray(),
+          database.accountTransfers.toArray(),
+          database.categories.toArray(),
+        ]);
+
+        const metrics = calculateAccountBalances(allAccounts, allTxs, allTransfers).get(
+          account.id
+        );
+        const currentBalance = metrics?.currentBalance ?? account.initialBalance;
+        const diff = input.actualBalance - currentBalance;
+
+        if (diff === 0) {
+          return { adjusted: false, diff: 0, transaction: null };
+        }
+
+        const txType: TransactionType = diff > 0 ? 'income' : 'expense';
+        const txAmount = Math.abs(diff);
+
+        let chosenCategory = input.categoryId
+          ? categories.find((c) => c.id === input.categoryId)
+          : undefined;
+
+        if (chosenCategory) {
+          if (chosenCategory.type !== txType || chosenCategory.isArchived) {
+            throw new ServiceDomainError({
+              code: 'BUSINESS_RULE_VIOLATION',
+              message: 'Kategori penyesuaian harus aktif dan sesuai arah selisih saldo.',
+            });
+          }
+        } else {
+          const fallbackId =
+            txType === 'income' ? 'cat-sys-inc-other' : 'cat-sys-exp-other';
+          chosenCategory =
+            categories.find((c) => c.id === fallbackId && !c.isArchived) ??
+            categories.find((c) => c.type === txType && !c.isArchived);
+        }
+
+        if (!chosenCategory) {
+          throw new ServiceDomainError({
+            code: 'NOT_FOUND',
+            message: `Tidak ada kategori ${
+              txType === 'income' ? 'pemasukan' : 'pengeluaran'
+            } aktif untuk mencatat penyesuaian.`,
+          });
+        }
+
+        const nowIso = new Date().toISOString();
+        const txRecord: TransactionRecord = {
+          id: generateUuid(),
+          type: txType,
+          amount: txAmount,
+          categoryId: chosenCategory.id,
+          accountId: account.id,
+          date: targetDate,
+          note: input.note?.trim() || 'Penyesuaian saldo akun',
+          paymentMethod: ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD[account.type],
+          recurringRuleId: null,
+          recurringOccurrenceDate: null,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+
+        await database.transactions.add(txRecord);
+        return { adjusted: true, diff, transaction: txRecord };
+      }
+    );
+
+    return ok(result);
   } catch (error) {
     return mapDexieError(error);
   }

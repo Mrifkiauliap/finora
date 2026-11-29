@@ -220,6 +220,8 @@ export async function factoryResetDatabase(
         database.financialGoals,
         database.goalContributions,
         database.recurringTransactions,
+        database.debts,
+        database.debtPayments,
         database.appSettings,
       ],
       async () => {
@@ -232,6 +234,8 @@ export async function factoryResetDatabase(
           database.financialGoals.clear(),
           database.goalContributions.clear(),
           database.recurringTransactions.clear(),
+          database.debts.clear(),
+          database.debtPayments.clear(),
           database.appSettings.clear(),
         ]);
 

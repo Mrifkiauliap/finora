@@ -12,6 +12,7 @@ import {
   EyeOff,
   FileSpreadsheet,
   Globe,
+  HandCoins,
   History,
   LayoutDashboard,
   Lock,
@@ -25,6 +26,8 @@ import {
   Sun,
   Tags,
   Target,
+  TrendingUp,
+  Upload,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
@@ -94,6 +97,14 @@ export function CommandPalette({
         icon: Plus,
         shortcut: 'N',
         onSelect: () => router.push('/app/transactions/new'),
+      },
+      {
+        id: 'quick-import-csv',
+        group: 'Aksi Cepat',
+        label: 'Impor Transaksi CSV',
+        keywords: ['csv', 'impor', 'import', 'excel', 'unggahan'],
+        icon: Upload,
+        onSelect: () => router.push('/app/transactions/import'),
       },
       {
         id: 'quick-privacy-mask',
@@ -182,10 +193,18 @@ export function CommandPalette({
       {
         id: 'nav-recurring',
         group: 'Navigasi',
-        label: 'Transaksi Berulang',
+        label: 'Tagihan & Berulang',
         keywords: ['rutin', 'tagihan', 'langganan'],
         icon: Repeat,
         onSelect: () => router.push('/app/recurring'),
+      },
+      {
+        id: 'nav-debts',
+        group: 'Navigasi',
+        label: 'Utang & Piutang',
+        keywords: ['utang', 'piutang', 'pinjam', 'cicilan', 'debt'],
+        icon: HandCoins,
+        onSelect: () => router.push('/app/debts'),
       },
       {
         id: 'nav-calendar',
@@ -202,6 +221,14 @@ export function CommandPalette({
         keywords: ['grafik', 'chart', 'insight'],
         icon: BarChart3,
         onSelect: () => router.push('/app/analytics'),
+      },
+      {
+        id: 'nav-forecast',
+        group: 'Navigasi',
+        label: 'Forecast Keuangan',
+        keywords: ['proyeksi', 'prediksi', 'forecast', 'simulasi'],
+        icon: TrendingUp,
+        onSelect: () => router.push('/app/forecast'),
       },
       {
         id: 'nav-reports',

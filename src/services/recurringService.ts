@@ -391,3 +391,72 @@ export async function materializeDueTransactions(
     return mapDexieError(error);
   }
 }
+
+export async function payRecurringRuleNow(
+  ruleId: string,
+  payDate: string = getLocalToday(),
+  database: FinoraDatabase = db
+): Promise<
+  ServiceResult<{
+    transaction: TransactionRecord;
+    nextRunDate: string;
+  }>
+> {
+  try {
+    const result = await database.transaction(
+      'rw',
+      database.recurringTransactions,
+      database.transactions,
+      async () => {
+        const rule = await database.recurringTransactions.get(ruleId);
+        if (!rule) {
+          throw new ServiceDomainError({
+            code: 'NOT_FOUND',
+            message: 'Aturan transaksi berulang tidak ditemukan.',
+          });
+        }
+        if (!rule.isActive) {
+          throw new ServiceDomainError({
+            code: 'BUSINESS_RULE_VIOLATION',
+            message: 'Aktifkan aturan terlebih dahulu untuk mencatat pembayaran.',
+          });
+        }
+
+        const nowIso = new Date().toISOString();
+        const occurrenceDate = rule.nextRunDate;
+        const tx: TransactionRecord = {
+          id: generateUuid(),
+          type: rule.type,
+          amount: rule.amount,
+          categoryId: rule.categoryId,
+          accountId: rule.accountId,
+          date: payDate,
+          note: rule.note || 'Pembayaran tagihan berulang',
+          paymentMethod: rule.paymentMethod,
+          recurringRuleId: rule.id,
+          recurringOccurrenceDate: occurrenceDate,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        await database.transactions.add(tx);
+
+        const nextDate = computeNextOccurrenceDate(rule, occurrenceDate);
+        const stillActive = !(rule.endDate && nextDate > rule.endDate);
+
+        await database.recurringTransactions.put({
+          ...rule,
+          nextRunDate: nextDate,
+          lastGeneratedDate: payDate,
+          isActive: stillActive,
+          updatedAt: nowIso,
+        });
+
+        return { transaction: tx, nextRunDate: nextDate };
+      }
+    );
+
+    return ok(result);
+  } catch (error) {
+    return mapDexieError(error);
+  }
+}

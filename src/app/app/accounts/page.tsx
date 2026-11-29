@@ -11,9 +11,11 @@ import {
   ChevronRight,
   Pencil,
   Plus,
+  Scale,
   Trash2,
   Wallet,
 } from 'lucide-react';
+import { ReconcileAccountDialog } from '@/components/accounts/ReconcileAccountDialog';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { CategoryIcon } from '@/components/shared/CategoryIcon';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
@@ -97,6 +99,9 @@ export default function AccountsPage() {
   // Delete Transfer Confirmation
   const [deleteTransferTarget, setDeleteTransferTarget] =
     React.useState<AccountTransferView | null>(null);
+
+  // Account Reconciliation Modal
+  const [reconcileTarget, setReconcileTarget] = React.useState<AccountView | null>(null);
 
   const reactiveTick = useLiveQuery(
     () =>
@@ -516,6 +521,17 @@ export default function AccountsPage() {
                   {acc.transactionCount} transaksi • Riwayat →
                 </Link>
                 <div className="flex items-center gap-1">
+                  {!acc.isArchived ? (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      title="Sesuaikan saldo asli"
+                      aria-label={`Sesuaikan saldo akun ${acc.name}`}
+                      onClick={() => setReconcileTarget(acc)}
+                    >
+                      <Scale className="w-4 h-4 text-[var(--accent-primary)]" />
+                    </Button>
+                  ) : null}
                   {!acc.isArchived && activeAccounts.length >= 2 ? (
                     <Button
                       size="icon"
@@ -1033,6 +1049,14 @@ export default function AccountsPage() {
             : ''
         }
         onConfirm={handleConfirmDeleteTransfer}
+      />
+
+      <ReconcileAccountDialog
+        account={reconcileTarget}
+        open={Boolean(reconcileTarget)}
+        onOpenChange={(open) => {
+          if (!open) setReconcileTarget(null);
+        }}
       />
     </div>
   );

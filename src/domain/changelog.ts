@@ -27,6 +27,71 @@ export const CHANGELOG_CHANGE_LABELS: Record<ChangelogChangeType, string> = {
 
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: '1.3.0',
+    date: '2026-11-29',
+    title: 'Kendali Penuh Arus Kas: Safe-to-Spend, Forecast, Utang & Impor CSV',
+    summary:
+      'Pembaruan menyeluruh yang merapikan navigasi menjadi 4 kelompok serta menghadirkan Safe-to-Spend, Financial Health Score, Forecast 7/30/90 hari, Impor CSV, Penyesuaian Saldo Akun, Ringkasan Tagihan/Langganan, dan Utang & Piutang (FinoraDB v3).',
+    highlights: [
+      'Safe-to-Spend & Health Score',
+      'Forecast 7/30/90 Hari',
+      'Impor CSV Anti-Duplikat',
+      'Penyesuaian Saldo Akun',
+      'Utang & Piutang (FinoraDB v3)',
+      'Tagihan & Langganan',
+    ],
+    changes: [
+      {
+        type: 'added',
+        title: 'Safe-to-Spend & Skor Kesehatan Keuangan di Dashboard',
+        description:
+          'Menghitung dana aman dibelanjakan setelah menyisihkan jadwal tagihan berulang sisa bulan berjalan beserta batas harian, serta Skor Kesehatan Keuangan transparan (40% Arus Kas, 30% Disiplin Anggaran, 30% Performa Tabungan).',
+      },
+      {
+        type: 'added',
+        title: 'Forecast Keuangan 7/30/90 Hari (/app/forecast)',
+        description:
+          'Memproyeksikan kurva saldo ke depan berdasarkan saldo akun aktif, rata-rata belanja 30 hari terakhir, dan jadwal berulang, dilengkapi Prediksi Anggaran Habis, Kewajiban Mendatang, dan Simulator Skenario interaktif.',
+      },
+      {
+        type: 'added',
+        title: 'Impor Transaksi CSV (/app/transactions/import)',
+        description:
+          'Unggah file CSV mutasi atau ekspor aplikasi lain dengan deteksi pemisah otomatis (, / ;), pemetaan kolom fleksibel, pratinjau validasi, dan pencegahan baris duplikat.',
+      },
+      {
+        type: 'added',
+        title: 'Penyesuaian Saldo Akun (Account Reconciliation)',
+        description:
+          'Cocokkan saldo Finora dengan saldo nyata di m-banking, e-wallet, atau tunai melalui tombol Sesuaikan Saldo pada kartu akun maupun halaman detail akun.',
+      },
+      {
+        type: 'added',
+        title: 'Catatan Utang & Piutang (/app/debts) — FinoraDB v3',
+        description:
+          'Lacak utang dan piutang per pihak, tanggal jatuh tempo, progres pelunasan, cicilan bertahap dengan opsi sinkronisasi otomatis ke saldo akun, serta dukungan penuh Backup JSON & Sync P2P.',
+      },
+      {
+        type: 'added',
+        title: 'Ringkasan Tagihan & Langganan + Tombol Catat Sekarang',
+        description:
+          'Halaman Tagihan & Berulang (/app/recurring) kini menampilkan estimasi total tagihan bulanan & tahunan serta tombol cepat Catat Sekarang.',
+      },
+      {
+        type: 'improved',
+        title: 'Arsitektur Navigasi 4 Kelompok',
+        description:
+          'Sidebar dan menu seluler kini ditata ke dalam kelompok Utama, Wawasan Keuangan (Analitik, Forecast, Laporan), Perencanaan (Anggaran, Target, Tagihan & Berulang, Utang & Piutang, Kalender), dan Pengelolaan.',
+      },
+      {
+        type: 'fixed',
+        title: 'Pemindai QR Kamera Laptop (jsQR) & Dialog Lupa PIN',
+        description:
+          'Menambahkan decoder jsQR berbasis kanvas agar pemindai QR kamera langsung berjalan di browser laptop Windows/Firefox/Safari, serta memperbaiki urutan layer dialog Lupa PIN.',
+      },
+    ],
+  },
+  {
     version: '1.2.1',
     date: '2026-11-29',
     title: 'Kunci Aplikasi PIN Lokal & Kalender Keuangan (Heatmap + Jadwal Tagihan)',

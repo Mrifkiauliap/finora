@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import jsQR from 'jsqr';
 import { Camera, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
@@ -23,6 +24,38 @@ function getBarcodeDetectorConstructor(): BarcodeDetectorConstructor | null {
   return typeof win.BarcodeDetector === 'function' ? win.BarcodeDetector : null;
 }
 
+async function openCameraStream(): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false,
+    });
+  } catch (err) {
+    const name = err instanceof Error ? err.name : '';
+    if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+      return navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: false,
+      });
+    }
+    throw err;
+  }
+}
+
+function formatCameraErrorMessage(err: unknown): string {
+  const name = err instanceof Error ? err.name : '';
+  if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+    return 'Izin kamera ditolak oleh browser. Izinkan akses kamera pada pengaturan situs di address bar, atau gunakan Salin / Tempel Kode.';
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return 'Kamera tidak ditemukan pada perangkat ini. Anda tetap bisa menyalin & menempel kode teks secara manual.';
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return 'Kamera sedang digunakan oleh aplikasi lain. Tutup aplikasi tersebut atau gunakan Salin / Tempel Kode.';
+  }
+  return 'Gagal membuka kamera. Pastikan izin kamera aktif, atau gunakan Salin / Tempel Kode.';
+}
+
 export function QrScannerModal({
   open,
   onOpenChange,
@@ -35,6 +68,7 @@ export function QrScannerModal({
   onDetected: (value: string) => void;
 }) {
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
+  const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const streamRef = React.useRef<MediaStream | null>(null);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [starting, setStarting] = React.useState(false);
@@ -63,13 +97,7 @@ export function QrScannerModal({
 
     const startScanner = async () => {
       setErrorMsg(null);
-      const DetectorCtor = getBarcodeDetectorConstructor();
-      if (!DetectorCtor) {
-        setErrorMsg(
-          'Browser ini belum mendukung pemindai QR kamera langsung (BarcodeDetector API). Silakan gunakan tombol Salin / Tempel Kode sebagai gantinya.'
-        );
-        return;
-      }
+
       if (
         typeof navigator === 'undefined' ||
         !navigator.mediaDevices ||
@@ -83,10 +111,7 @@ export function QrScannerModal({
 
       setStarting(true);
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' },
-          audio: false,
-        });
+        const stream = await openCameraStream();
         if (cancelled) {
           for (const t of stream.getTracks()) t.stop();
           return;
@@ -98,16 +123,57 @@ export function QrScannerModal({
         }
         setStarting(false);
 
-        const detector = new DetectorCtor({ formats: ['qr_code'] });
+        const DetectorCtor = getBarcodeDetectorConstructor();
+        const nativeDetector = DetectorCtor
+          ? new DetectorCtor({ formats: ['qr_code'] })
+          : null;
+
+        if (!canvasRef.current) {
+          canvasRef.current = document.createElement('canvas');
+        }
+
+        const detectWithCanvas = (video: HTMLVideoElement): string | null => {
+          const width = video.videoWidth;
+          const height = video.videoHeight;
+          if (!width || !height || !canvasRef.current) return null;
+
+          const maxDim = 720;
+          const scale = Math.min(1, maxDim / Math.max(width, height));
+          const targetW = Math.max(1, Math.round(width * scale));
+          const targetH = Math.max(1, Math.round(height * scale));
+
+          const canvas = canvasRef.current;
+          if (canvas.width !== targetW) canvas.width = targetW;
+          if (canvas.height !== targetH) canvas.height = targetH;
+
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          if (!ctx) return null;
+
+          ctx.drawImage(video, 0, 0, targetW, targetH);
+          const imageData = ctx.getImageData(0, 0, targetW, targetH);
+          const decoded = jsQR(imageData.data, targetW, targetH, {
+            inversionAttempts: 'attemptBoth',
+          });
+          return decoded?.data ?? null;
+        };
+
         const scanTick = async () => {
           if (cancelled || !videoRef.current) return;
           try {
-            if (videoRef.current.readyState >= 2) {
-              const results = await detector.detect(videoRef.current);
-              const hit = results.find((r) => Boolean(r.rawValue));
-              if (hit?.rawValue) {
+            const video = videoRef.current;
+            if (video.readyState >= 2) {
+              let detectedValue: string | null = null;
+
+              if (nativeDetector) {
+                const results = await nativeDetector.detect(video);
+                detectedValue = results.find((r) => Boolean(r.rawValue))?.rawValue ?? null;
+              } else {
+                detectedValue = detectWithCanvas(video);
+              }
+
+              if (detectedValue) {
                 stopStream();
-                onDetected(hit.rawValue);
+                onDetected(detectedValue);
                 onOpenChange(false);
                 return;
               }
@@ -115,15 +181,13 @@ export function QrScannerModal({
           } catch {
             // Abaikan error frame individual
           }
-          timerId = window.setTimeout(() => void scanTick(), 220);
+          timerId = window.setTimeout(() => void scanTick(), 180);
         };
 
-        timerId = window.setTimeout(() => void scanTick(), 250);
-      } catch {
+        timerId = window.setTimeout(() => void scanTick(), 220);
+      } catch (err) {
         setStarting(false);
-        setErrorMsg(
-          'Izin kamera ditolak atau perangkat tidak memiliki kamera aktif. Anda tetap bisa menyalin & menempel kode teks secara manual.'
-        );
+        setErrorMsg(formatCameraErrorMessage(err));
       }
     };
 

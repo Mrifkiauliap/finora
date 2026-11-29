@@ -127,7 +127,7 @@ describe('Multi-Account Migration & Operations (FinoraDB v1 -> v2)', () => {
     expect(tx2?.accountId).toBe('acc-sys-ewallet');
     expect(tx3?.accountId).toBe('acc-sys-credit');
     expect(rec?.accountId).toBe('acc-sys-cash');
-    expect(settings?.schemaMetaVersion).toBe(2);
+    expect(settings?.schemaMetaVersion).toBe(3);
 
     const accList = await listAccounts({ includeArchived: true }, v2Db);
     expect(accList.ok).toBe(true);

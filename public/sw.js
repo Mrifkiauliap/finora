@@ -1,5 +1,5 @@
 /* eslint-disable no-restricted-globals */
-const CACHE_VERSION = 'v1.2.1';
+const CACHE_VERSION = 'v1.3.0';
 const APP_SHELL_CACHE = `finora-shell-${CACHE_VERSION}`;
 const STATIC_CACHE = `finora-static-${CACHE_VERSION}`;
 
@@ -11,13 +11,16 @@ const PRECACHE_ROUTES = [
   '/app',
   '/app/transactions',
   '/app/transactions/new',
+  '/app/transactions/import',
   '/app/accounts',
   '/app/categories',
   '/app/budgets',
   '/app/goals',
   '/app/recurring',
+  '/app/debts',
   '/app/calendar',
   '/app/analytics',
+  '/app/forecast',
   '/app/reports',
   '/app/sync',
   '/app/changelog',

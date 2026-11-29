@@ -22,7 +22,7 @@ export function buildDefaultAppSettings(nowIso: string): AppSettingsRecord {
     pinAutoLockMinutes: 5,
     lastBackupAt: null,
     onboardingCompleted: true,
-    schemaMetaVersion: 2,
+    schemaMetaVersion: 3,
     updatedAt: nowIso,
   };
 }

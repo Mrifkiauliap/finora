@@ -11,6 +11,7 @@ import {
   Search,
   SlidersHorizontal,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { CategoryBadge } from '@/components/shared/CategoryBadge';
@@ -302,6 +303,14 @@ export default function TransactionsPage() {
             <RotateCcw className="w-4 h-4" />
             <span className="hidden sm:inline">Reset</span>
           </Button>
+          <Link
+            href="/app/transactions/import"
+            title="Impor Transaksi CSV"
+            className="inline-flex items-center gap-1.5 h-10 px-3 rounded-[10px] bg-[var(--bg-surface)] border border-[var(--border-control)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] font-medium text-sm"
+          >
+            <Upload className="w-4 h-4 text-[var(--accent-primary)]" />
+            <span className="hidden md:inline">Impor CSV</span>
+          </Link>
           <Link
             href="/app/transactions/new"
             className="hidden sm:inline-flex items-center gap-1.5 h-10 px-4 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm"

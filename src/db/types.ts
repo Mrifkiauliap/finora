@@ -187,6 +187,8 @@ export interface BackupPayloadV2 {
   financialGoals: FinancialGoalRecord[];
   goalContributions: GoalContributionRecord[];
   recurringTransactions: RecurringTransactionRecord[];
+  debts?: DebtRecord[];
+  debtPayments?: DebtPaymentRecord[];
   appSettings: AppSettingsRecord[];
 }
 
@@ -200,6 +202,39 @@ export interface BackupEnvelopeV2 {
     value: string;
   };
   payload: BackupPayloadV2;
+}
+
+export type DebtDirection = 'payable' | 'receivable';
+export type DebtStatus = 'open' | 'settled';
+
+export interface DebtRecord {
+  id: string;
+  personName: string;
+  direction: DebtDirection;
+  totalAmount: number;
+  paidAmount: number;
+  dueDate: string | null;
+  status: DebtStatus;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DebtPaymentRecord {
+  id: string;
+  debtId: string;
+  amount: number;
+  date: string;
+  accountId: string | null;
+  transactionId: string | null;
+  note: string;
+  createdAt: string;
+}
+
+export interface DebtView extends DebtRecord {
+  remainingAmount: number;
+  progressPct: number;
+  isOverdue: boolean;
 }
 
 export interface AccountView extends AccountRecord {

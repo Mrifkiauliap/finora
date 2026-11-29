@@ -3,6 +3,7 @@ import { AccountRecordSchema, AccountTransferRecordSchema } from './accountSchem
 import { BudgetRecordSchema } from './budgetSchema';
 import { CategoryRecordSchema } from './categorySchema';
 import { IsoUtcDatetimeSchema } from './commonSchema';
+import { DebtPaymentRecordSchema, DebtRecordSchema } from './debtSchema';
 import { FinancialGoalRecordSchema, GoalContributionRecordSchema } from './goalSchema';
 import {
   RecurringTransactionRecordSchema,
@@ -116,6 +117,8 @@ export const BackupPayloadV2Schema = z
     financialGoals: z.array(FinancialGoalRecordSchema),
     goalContributions: z.array(GoalContributionRecordSchema),
     recurringTransactions: z.array(RecurringTransactionRecordSchema),
+    debts: z.array(DebtRecordSchema).optional(),
+    debtPayments: z.array(DebtPaymentRecordSchema).optional(),
     appSettings: z.array(AppSettingsRecordSchema).max(1),
   })
   .strict()
@@ -215,6 +218,18 @@ export const BackupPayloadV2Schema = z
           code: z.ZodIssueCode.custom,
           message: `Aturan berulang ${r.id} merujuk kategori tidak valid atau beda tipe.`,
           path: ['recurringTransactions', i, 'categoryId'],
+        });
+      }
+    }
+
+    const debtIds = new Set((payload.debts ?? []).map((d) => d.id));
+    for (let i = 0; i < (payload.debtPayments ?? []).length; i++) {
+      const dp = payload.debtPayments![i]!;
+      if (!debtIds.has(dp.debtId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Pembayaran utang/piutang ${dp.id} merujuk catatan tidak dikenal (${dp.debtId}).`,
+          path: ['debtPayments', i, 'debtId'],
         });
       }
     }

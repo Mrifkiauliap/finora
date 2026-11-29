@@ -4,7 +4,33 @@
 
 Seluruh catatan transaksi, kategori, anggaran bulanan, target tabungan, jadwal transaksi berulang, analitik, dan laporan disimpan secara lokal di browser pengguna menggunakan **IndexedDB (Dexie.js)**. Aplikasi ini dirancang tanpa registrasi wajib, tanpa autentikasi, tanpa database cloud, dan tanpa pengiriman data keuangan ke server pihak ketiga. **Vercel** berperan murni sebagai platform hosting dan distribusi aset aplikasi via HTTPS.
 
-> **Status Proyek Saat Ini**: **Tahap Perencanaan & Spesifikasi Selesai (Pre-Implementation)**. Kode aplikasi belum diimplementasikan; seluruh spesifikasi produk, arsitektur, desain UI/UX, keamanan, pengujian, dan backlog tersedia lengkap di direktori [`docs/`](./docs/00-overview/DOCUMENTATION_INDEX.md).
+> **Status Proyek Saat Ini**: **Sudah Diimplementasikan — v1.3.0 (`FinoraDB v3`)**. Aplikasi web progresif (PWA) berjalan penuh secara lokal tanpa backend, lengkap dengan spesifikasi arsitektur dan pengujian di direktori [`docs/`](./docs/00-overview/DOCUMENTATION_INDEX.md).
+
+---
+
+## Fitur Utama (v1.3.0)
+
+- **Multi-Akun, Transfer & Penyesuaian Saldo**: Kelola akun Bank, E-Wallet, Tunai, Kartu Kredit, dan Investasi lengkap dengan halaman riwayat mutasi per akun (`/app/accounts/[id]`), transfer antar-akun anti-double counting, dan rekonsiliasi **Sesuaikan Saldo**.
+- **Dashboard Command Center**: Menampilkan Saldo Tersedia, **Safe-to-Spend** (+ batas belanja harian), dan **Skor Kesehatan Keuangan** transparan (`0–100` dari 3 pilar: Arus Kas, Disiplin Anggaran, Performa Tabungan).
+- **Wawasan Keuangan**:
+  - **Analitik** (`/app/analytics`): arus kas bulanan, diagram Sankey, komposisi kategori, dan insight deterministik.
+  - **Forecast** (`/app/forecast`): proyeksi saldo 7/30/90 hari, prediksi anggaran habis, kewajiban mendatang, dan simulator skenario *what-if*.
+  - **Laporan** (`/app/reports`): ringkasan periode, filter per akun, cetak laporan A4 eksekutif, dan ekspor CSV aman (*formula-injection safe*).
+- **Perencanaan & Tagihan**: Anggaran bulanan, Target Tabungan (*earmark*), **Tagihan & Berulang** (`/app/recurring`), **Utang & Piutang** (`/app/debts`) dengan cicilan bertahap, serta **Kalender Keuangan** (`/app/calendar` heatmap pengeluaran + jadwal tagihan).
+- **Transaksi & Impor CSV**: Pencatatan transaksi dengan keypad kalkulator nominal opsional, filter lengkap, dan **Impor CSV** (`/app/transactions/import`) berfitur deteksi pemisah `,`/`;` dan anti-duplikat.
+- **Privasi & Portabilitas Tanpa Cloud**: Kunci Aplikasi **PIN Lokal** 4–6 digit (`SHA-256` + auto-lock idle), **Privacy Mask**, **Backup/Restore JSON** (`SHA-256` checksum), serta **Sync P2P HP ↔ Laptop** via WebRTC + QR Code (mendukung desktop via `jsQR`).
+
+---
+
+## Menjalankan Secara Lokal
+
+```bash
+npm install
+npm run dev        # Menjalankan Next.js di http://localhost:3000
+npm run typecheck  # Validasi TypeScript strict
+npm test           # Menjalankan seluruh unit & integration test (Vitest)
+npm run build      # Production build PWA
+```
 
 ---
 

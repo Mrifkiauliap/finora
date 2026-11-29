@@ -2,7 +2,15 @@
 
 import * as React from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { AlertTriangle, Calendar, Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  Calendar,
+  CheckCircle2,
+  Pencil,
+  Plus,
+  Repeat,
+  Trash2,
+} from 'lucide-react';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { CategoryBadge } from '@/components/shared/CategoryBadge';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
@@ -43,6 +51,7 @@ import {
   deleteRecurringRule,
   listRecurringRules,
   materializeDueTransactions,
+  payRecurringRuleNow,
   toggleRecurringRule,
   updateRecurringRule,
 } from '@/services/recurringService';
@@ -247,10 +256,114 @@ export default function RecurringPage() {
     showToast('Aturan berulang dihapus. Transaksi masa lalu tetap aman.');
   };
 
+  const handlePayNow = async (rule: RecurringRuleView) => {
+    const res = await payRecurringRuleNow(rule.id);
+    if (!res.ok) {
+      showToast(res.error.message, 'error');
+      return;
+    }
+    showToast(
+      `Transaksi ${rule.categoryName} dicatat. Jadwal berikutnya: ${formatIndonesianDate(
+        res.data.nextRunDate
+      )}.`
+    );
+  };
+
+  const subscriptionSummary = React.useMemo(() => {
+    const rules = rulesState ?? [];
+    const toMonthlyMultiplier = (freq: RecurringFrequency, interval: number) => {
+      const safeInt = Math.max(1, interval);
+      switch (freq) {
+        case 'daily':
+          return 30 / safeInt;
+        case 'weekly':
+          return 4.33 / safeInt;
+        case 'monthly':
+          return 1 / safeInt;
+        case 'yearly':
+          return 1 / (12 * safeInt);
+      }
+    };
+
+    let monthlyExpense = 0;
+    let monthlyIncome = 0;
+    let activeBillsCount = 0;
+
+    for (const r of rules) {
+      if (!r.isActive) continue;
+      const mult = toMonthlyMultiplier(r.frequency, r.interval);
+      if (r.type === 'expense') {
+        monthlyExpense += Math.round(r.amount * mult);
+        activeBillsCount += 1;
+      } else {
+        monthlyIncome += Math.round(r.amount * mult);
+      }
+    }
+
+    return {
+      monthlyExpense,
+      yearlyExpense: monthlyExpense * 12,
+      monthlyIncome,
+      activeBillsCount,
+    };
+  }, [rulesState]);
+
   const loading = !bootstrapReady || rulesState === undefined;
 
   return (
     <div className="space-y-6">
+      {/* Subscription & Bill Summary Strip */}
+      {!loading && (rulesState?.length ?? 0) > 0 ? (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Card className="p-4">
+            <p className="text-xs text-[var(--text-secondary)]">
+              Est. Tagihan &amp; Langganan / Bulan
+            </p>
+            <MoneyText
+              amount={subscriptionSummary.monthlyExpense}
+              variant="expense"
+              masked={isMasked}
+              size="lg"
+              className="mt-1 block"
+            />
+            <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+              {subscriptionSummary.activeBillsCount} tagihan pengeluaran aktif
+            </p>
+          </Card>
+
+          <Card className="p-4">
+            <p className="text-xs text-[var(--text-secondary)]">
+              Est. Beban Tahunan
+            </p>
+            <MoneyText
+              amount={subscriptionSummary.yearlyExpense}
+              variant="balance"
+              masked={isMasked}
+              size="lg"
+              className="mt-1 block"
+            />
+            <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+              Proyeksi 12 bulan berjalan
+            </p>
+          </Card>
+
+          <Card className="p-4">
+            <p className="text-xs text-[var(--text-secondary)]">
+              Est. Pemasukan Rutin / Bulan
+            </p>
+            <MoneyText
+              amount={subscriptionSummary.monthlyIncome}
+              variant="income"
+              masked={isMasked}
+              size="lg"
+              className="mt-1 block"
+            />
+            <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+              Dari aturan pemasukan aktif
+            </p>
+          </Card>
+        </div>
+      ) : null}
       {cappedRuleIds.length > 0 ? (
         <div
           role="status"
@@ -371,6 +484,17 @@ export default function RecurringPage() {
                   {rule.accountName} • {PAYMENT_METHOD_LABELS[rule.paymentMethod]}
                 </span>
                 <div className="flex items-center gap-1">
+                  {rule.isActive ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      title="Catat pembayaran sekarang & geser ke jadwal berikutnya"
+                      onClick={() => void handlePayNow(rule)}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                      Catat Sekarang
+                    </Button>
+                  ) : null}
                   <Button
                     size="icon"
                     variant="ghost"

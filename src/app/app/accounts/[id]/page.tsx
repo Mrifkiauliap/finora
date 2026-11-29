@@ -13,10 +13,12 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Scale,
   Search,
   Trash2,
   Wallet,
 } from 'lucide-react';
+import { ReconcileAccountDialog } from '@/components/accounts/ReconcileAccountDialog';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { CategoryBadge } from '@/components/shared/CategoryBadge';
 import { CategoryIcon } from '@/components/shared/CategoryIcon';
@@ -69,6 +71,7 @@ export default function AccountDetailPage() {
     | null
   >(null);
   const [deleting, setDeleting] = React.useState(false);
+  const [reconcileOpen, setReconcileOpen] = React.useState(false);
 
   React.useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -250,6 +253,12 @@ export default function AccountDetailPage() {
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
+          {!account.isArchived ? (
+            <Button variant="secondary" onClick={() => setReconcileOpen(true)}>
+              <Scale className="w-4 h-4" />
+              Sesuaikan Saldo
+            </Button>
+          ) : null}
           <Link
             href="/app/accounts"
             className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[10px] text-sm font-semibold bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-control)] hover:bg-[var(--bg-elevated)] transition-colors"
@@ -625,6 +634,12 @@ export default function AccountDetailPage() {
         }
         loading={deleting}
         onConfirm={handleConfirmDelete}
+      />
+
+      <ReconcileAccountDialog
+        account={account}
+        open={reconcileOpen}
+        onOpenChange={setReconcileOpen}
       />
     </div>
   );

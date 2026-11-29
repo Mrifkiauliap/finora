@@ -1,6 +1,6 @@
 {
   "name": "finora",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "private": true,
   "description": "Finora — Your Money, Your Control. Aplikasi manajemen keuangan pribadi local-first dan offline-first.",
   "scripts": {
@@ -23,6 +23,7 @@
     "date-fns": "^4.1.0",
     "dexie": "^4.0.11",
     "dexie-react-hooks": "^4.2.0",
+    "jsqr": "^1.4.0",
     "lucide-react": "^0.511.0",
     "next": "^15.3.3",
     "react": "^19.1.0",

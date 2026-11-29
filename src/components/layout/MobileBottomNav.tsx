@@ -12,6 +12,7 @@ import {
   DatabaseBackup,
   FileSpreadsheet,
   Globe,
+  HandCoins,
   History,
   LayoutDashboard,
   MoreHorizontal,
@@ -22,6 +23,7 @@ import {
   Settings,
   Tags,
   Target,
+  TrendingUp,
   Wallet,
   X,
   type LucideIcon,
@@ -45,7 +47,33 @@ const BOTTOM_BAR_ITEMS = [
 
 const DRAWER_SECTIONS: Array<{ title: string; items: DrawerMenuItem[] }> = [
   {
-    title: 'KEUANGAN & PERENCANAAN',
+    title: 'WAWASAN KEUANGAN',
+    items: [
+      {
+        href: '/app/analytics',
+        label: 'Analitik Keuangan',
+        description: 'Grafik arus kas, Sankey, kategori & rasio tabungan',
+        icon: BarChart3,
+        iconToneClass: 'bg-sky-500/15 text-[var(--chart-3)]',
+      },
+      {
+        href: '/app/forecast',
+        label: 'Forecast Keuangan',
+        description: 'Proyeksi saldo 7/30/90 hari, anggaran habis & simulator',
+        icon: TrendingUp,
+        iconToneClass: 'bg-emerald-500/15 text-[var(--accent-primary)]',
+      },
+      {
+        href: '/app/reports',
+        label: 'Laporan & Ekspor',
+        description: 'Ringkasan periode, cetak PDF A4 & ekspor CSV',
+        icon: FileSpreadsheet,
+        iconToneClass: 'bg-violet-500/15 text-[var(--chart-5)]',
+      },
+    ],
+  },
+  {
+    title: 'PERENCANAAN & AKUN',
     items: [
       {
         href: '/app/transactions/new',
@@ -57,16 +85,23 @@ const DRAWER_SECTIONS: Array<{ title: string; items: DrawerMenuItem[] }> = [
       {
         href: '/app/accounts',
         label: 'Akun & Dompet',
-        description: 'Atur bank, e-wallet, saldo awal & transfer antar-akun',
+        description: 'Atur bank, e-wallet, sesuaikan saldo & transfer',
         icon: Wallet,
         iconToneClass: 'bg-emerald-500/15 text-[var(--accent-primary)]',
       },
       {
         href: '/app/recurring',
-        label: 'Transaksi Berulang',
-        description: 'Jadwal tagihan & pemasukan rutin otomatis',
+        label: 'Tagihan & Berulang',
+        description: 'Ringkasan langganan & jadwal tagihan rutin otomatis',
         icon: Repeat,
         iconToneClass: 'bg-amber-500/15 text-[var(--status-warning)]',
+      },
+      {
+        href: '/app/debts',
+        label: 'Utang & Piutang',
+        description: 'Catat pinjaman, cicilan bertahap & jatuh tempo',
+        icon: HandCoins,
+        iconToneClass: 'bg-sky-500/15 text-[var(--chart-3)]',
       },
       {
         href: '/app/calendar',
@@ -74,20 +109,6 @@ const DRAWER_SECTIONS: Array<{ title: string; items: DrawerMenuItem[] }> = [
         description: 'Heatmap pengeluaran harian & jadwal tagihan bulanan',
         icon: CalendarDays,
         iconToneClass: 'bg-rose-500/15 text-[var(--status-danger-text)]',
-      },
-      {
-        href: '/app/analytics',
-        label: 'Analitik Keuangan',
-        description: 'Grafik arus kas, rasio tabungan & insight',
-        icon: BarChart3,
-        iconToneClass: 'bg-sky-500/15 text-[var(--chart-3)]',
-      },
-      {
-        href: '/app/reports',
-        label: 'Laporan & Ekspor',
-        description: 'Ringkasan bulanan, cetak PDF & ekspor CSV',
-        icon: FileSpreadsheet,
-        iconToneClass: 'bg-violet-500/15 text-[var(--chart-5)]',
       },
     ],
   },

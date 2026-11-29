@@ -180,7 +180,8 @@ describe('Finora UI Components', () => {
     await user.click(moreBtn);
 
     expect(await screen.findByText('Menu Aplikasi')).toBeInTheDocument();
-    expect(screen.getByText('KEUANGAN & PERENCANAAN')).toBeInTheDocument();
+    expect(screen.getByText('WAWASAN KEUANGAN')).toBeInTheDocument();
+    expect(screen.getByText('PERENCANAAN & AKUN')).toBeInTheDocument();
     expect(screen.getByText('PENGELOLAAN & SISTEM')).toBeInTheDocument();
     expect(screen.getByText('Tambah pemasukan atau pengeluaran baru')).toBeInTheDocument();
     expect(screen.getByText('Cadangkan atau pulihkan database JSON lokal')).toBeInTheDocument();

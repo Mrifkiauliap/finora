@@ -11,6 +11,8 @@ import type {
   AppSettingsRecord,
   BudgetRecord,
   CategoryRecord,
+  DebtPaymentRecord,
+  DebtRecord,
   FinancialGoalRecord,
   GoalContributionRecord,
   PaymentMethod,
@@ -29,6 +31,8 @@ export class FinoraDatabase extends Dexie {
   financialGoals!: Table<FinancialGoalRecord, string>;
   goalContributions!: Table<GoalContributionRecord, string>;
   recurringTransactions!: Table<RecurringTransactionRecord, string>;
+  debts!: Table<DebtRecord, string>;
+  debtPayments!: Table<DebtPaymentRecord, string>;
   appSettings!: Table<AppSettingsRecord, string>;
 
   constructor(name: string = APP_CONFIG.dbName) {
@@ -128,6 +132,35 @@ export class FinoraDatabase extends Dexie {
 
         await settingsTable.toCollection().modify((setting) => {
           setting.schemaMetaVersion = 2;
+        });
+      });
+
+    this.version(3)
+      .stores({
+        accounts:
+          'id, type, name, isSystem, isArchived, sortOrder, [type+isArchived]',
+        accountTransfers:
+          'id, fromAccountId, toAccountId, date, createdAt',
+        transactions:
+          'id, type, categoryId, accountId, date, [type+date], [categoryId+date], [accountId+date], recurringRuleId, [recurringRuleId+recurringOccurrenceDate], createdAt',
+        categories:
+          'id, type, name, isSystem, isArchived, sortOrder, [type+isArchived]',
+        budgets:
+          'id, categoryId, month, &[categoryId+month]',
+        financialGoals:
+          'id, status, deadline, createdAt',
+        goalContributions:
+          'id, goalId, date, [goalId+date], createdAt',
+        recurringTransactions:
+          'id, type, categoryId, accountId, isActive, nextRunDate, [isActive+nextRunDate]',
+        debts: 'id, direction, status, dueDate, createdAt',
+        debtPayments: 'id, debtId, date, [debtId+date], createdAt',
+        appSettings: 'id',
+      })
+      .upgrade(async (tx) => {
+        const settingsTable = tx.table<AppSettingsRecord, string>('appSettings');
+        await settingsTable.toCollection().modify((setting) => {
+          setting.schemaMetaVersion = 3;
         });
       });
   }
