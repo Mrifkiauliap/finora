@@ -32,10 +32,11 @@ export async function listRecurringRules(
 ): Promise<ServiceResult<RecurringRuleView[]>> {
   try {
     const [rules, categories, accounts] = await Promise.all([
-      database.recurringTransactions.orderBy('createdAt').reverse().toArray(),
+      database.recurringTransactions.toArray(),
       database.categories.toArray(),
       database.accounts.toArray(),
     ]);
+    rules.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const categoryMap = new Map(categories.map((c) => [c.id, c]));
     const accountMap = new Map(accounts.map((a) => [a.id, a]));
 

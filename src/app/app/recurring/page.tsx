@@ -73,7 +73,6 @@ export default function RecurringPage() {
     void materializeDueTransactions();
   }, [bootstrapReady]);
 
-  const ruleCount = useLiveQuery(() => db.recurringTransactions.count(), [], 0);
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
   const accounts = useLiveQuery(() => db.accounts.toArray(), [], []);
 
@@ -81,7 +80,7 @@ export default function RecurringPage() {
     if (!bootstrapReady) return null;
     const res = await listRecurringRules();
     return res.ok ? res.data : [];
-  }, [bootstrapReady, ruleCount]);
+  }, [bootstrapReady]);
 
   const activeCategoriesForType = React.useMemo(() => {
     return categories
