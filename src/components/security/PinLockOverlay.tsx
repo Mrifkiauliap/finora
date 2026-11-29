@@ -175,7 +175,7 @@ export function PinLockOverlay({ onUnlocked }: { onUnlocked: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-label="Kunci Aplikasi Finora"
-      className="no-print fixed inset-0 z-[100] bg-[var(--bg-canvas)]/95 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
+      className="no-print fixed inset-0 z-[60] bg-[var(--bg-canvas)]/95 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
     >
       <div className="w-full max-w-sm rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--overlay-shadow)] p-6 sm:p-7 space-y-6">
         {/* Branding & Title */}
