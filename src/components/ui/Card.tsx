@@ -8,7 +8,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--card-shadow)] p-5 sm:p-6 print-surface',
+        'finora-card rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--card-shadow)] p-4 sm:p-5 lg:p-6 print-surface',
         className
       )}
       {...props}

@@ -54,7 +54,8 @@ export function CashflowMiniChart({
             tick={{ fill: tickColor, fontSize: 11 }}
             axisLine={false}
             tickLine={false}
-            width={68}
+            width={78}
+            interval="preserveStartEnd"
             tickFormatter={(v: number) => (masked ? '•••' : formatCompactIdr(v))}
           />
           <Tooltip

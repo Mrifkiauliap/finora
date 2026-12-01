@@ -76,6 +76,7 @@ export async function getDashboardSummary(
       monthBudgets,
       goals,
       recurringRules,
+      debts,
       settings,
     ] = await Promise.all([
       database.transactions.toArray(),
@@ -85,6 +86,7 @@ export async function getDashboardSummary(
       database.budgets.where('month').equals(month).toArray(),
       database.financialGoals.toArray(),
       database.recurringTransactions.toArray(),
+      database.debts.toArray(),
       database.appSettings.get('default'),
     ]);
 
@@ -231,6 +233,17 @@ export async function getDashboardSummary(
       today,
     });
 
+    const activeExpenseMonths = cashflowTrend6Months
+      .slice(-3)
+      .filter((m) => m.expense > 0);
+    const avgMonthlyExpense =
+      activeExpenseMonths.length > 0
+        ? Math.round(
+            activeExpenseMonths.reduce((s, m) => s + m.expense, 0) /
+              activeExpenseMonths.length
+          )
+        : monthCashflow.totalExpense;
+
     const financialHealth = calculateFinancialHealthScore({
       monthlyIncome: monthCashflow.totalIncome,
       monthlyExpense: monthCashflow.totalExpense,
@@ -238,6 +251,10 @@ export async function getDashboardSummary(
       budgets: evaluatedBudgets,
       activeGoals,
       totalTransactionCount,
+      netBalance,
+      avgMonthlyExpense,
+      openDebts: debts,
+      today,
     });
 
     return ok({

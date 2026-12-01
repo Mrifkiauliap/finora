@@ -37,6 +37,7 @@ import {
   formatIndonesianDate,
   formatIndonesianMonth,
   getLocalMonth,
+  getMonthShortLabel,
   shiftMonth,
 } from '@/domain/dates';
 import { getDashboardSummary, type DashboardSummary } from '@/services/dashboardService';
@@ -123,7 +124,7 @@ export default function DashboardPage() {
 
         <Link
           href="/app/transactions/new"
-          className="inline-flex items-center gap-2 h-10 px-4 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm transition-colors"
+          className="hidden sm:inline-flex items-center gap-2 h-10 px-4 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm transition-colors"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
           Catat Transaksi
@@ -221,18 +222,18 @@ export default function DashboardPage() {
 
         <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-6">
           <KpiSummaryCard
-            title="Pemasukan Bulan Ini"
+            title="Pemasukan"
             amount={summary?.monthlyIncome ?? 0}
-            subtitle={formatIndonesianMonth(selectedMonth)}
+            subtitle={getMonthShortLabel(selectedMonth)}
             icon={ArrowDownLeft}
             tone="income"
             masked={isMasked}
             loading={loading}
           />
           <KpiSummaryCard
-            title="Pengeluaran Bulan Ini"
+            title="Pengeluaran"
             amount={summary?.monthlyExpense ?? 0}
-            subtitle={formatIndonesianMonth(selectedMonth)}
+            subtitle={getMonthShortLabel(selectedMonth)}
             icon={ArrowUpRight}
             tone="expense"
             masked={isMasked}
@@ -248,8 +249,8 @@ export default function DashboardPage() {
               }
               subtitle={
                 summary?.savingsRatePct === null
-                  ? 'Belum ada pemasukan periode ini'
-                  : 'Dari pemasukan bulan aktif'
+                  ? 'Belum ada pemasukan'
+                  : 'Dari pemasukan aktif'
               }
               icon={Percent}
               tone={
@@ -267,17 +268,17 @@ export default function DashboardPage() {
       {!loading && summary && !isEmptyState ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
           {/* Safe-to-Spend Card */}
-          <Card className="p-5 flex flex-col justify-between gap-4">
+          <Card className="p-4 sm:p-5 flex flex-col justify-between gap-4">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-5 h-5" aria-hidden="true" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                    Safe-to-Spend (Aman Dibelanjakan)
+                    Safe-to-Spend
                   </h2>
-                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  <p className="ui-desc text-xs text-[var(--text-secondary)] mt-0.5">
                     Saldo tersedia dikurangi jadwal tagihan berulang sisa bulan ini
                   </p>
                 </div>
@@ -313,8 +314,8 @@ export default function DashboardPage() {
 
             <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
               <span className="inline-flex items-center gap-1.5">
-                <CalendarClock className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
-                Tagihan tersisa ({summary.safeToSpend.upcomingBillsCount} jadwal):{' '}
+                <CalendarClock className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-hidden="true" />
+                <span>Tagihan tersisa ({summary.safeToSpend.upcomingBillsCount}):</span>
                 <MoneyText
                   amount={summary.safeToSpend.upcomingBillsTotal}
                   variant={summary.safeToSpend.upcomingBillsTotal > 0 ? 'expense' : 'neutral'}
@@ -325,7 +326,7 @@ export default function DashboardPage() {
               </span>
               <Link
                 href="/app/calendar"
-                className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
+                className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
               >
                 Lihat Kalender <ArrowRight className="w-3 h-3" />
               </Link>
@@ -333,17 +334,17 @@ export default function DashboardPage() {
           </Card>
 
           {/* Financial Health Score Card */}
-          <Card className="p-5 flex flex-col justify-between gap-4">
+          <Card className="p-4 sm:p-5 flex flex-col justify-between gap-4">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                   <HeartPulse className="w-5 h-5" aria-hidden="true" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h2 className="text-sm font-bold text-[var(--text-primary)]">
                     Skor Kesehatan Keuangan
                   </h2>
-                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  <p className="ui-desc text-xs text-[var(--text-secondary)] mt-0.5">
                     {summary.financialHealth.summary}
                   </p>
                 </div>
@@ -375,19 +376,22 @@ export default function DashboardPage() {
             </div>
 
             {summary.financialHealth.pillars.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {summary.financialHealth.pillars.map((pillar) => (
                   <div
                     key={pillar.key}
                     className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-2.5 space-y-1.5"
-                    title={pillar.detail}
+                    title={`${pillar.detail} (Bobot ${pillar.weightPct}%)`}
                   >
                     <div className="flex items-center justify-between gap-1 text-xs">
                       <span className="font-medium text-[var(--text-secondary)] truncate">
                         {pillar.label}
                       </span>
-                      <span className="font-bold tabular-nums text-[var(--text-primary)]">
+                      <span className="font-bold tabular-nums text-[var(--text-primary)] shrink-0">
                         {pillar.score}
+                        <span className="text-[10px] font-normal text-[var(--text-muted)] ml-0.5">
+                          ({pillar.weightPct}%)
+                        </span>
                       </span>
                     </div>
                     <div className="h-1.5 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
@@ -401,7 +405,7 @@ export default function DashboardPage() {
               </div>
             ) : null}
 
-            <p className="text-[11px] text-[var(--text-muted)]">
+            <p className="ui-desc text-[11px] text-[var(--text-muted)]">
               {summary.financialHealth.formulaNote}
             </p>
           </Card>
@@ -414,15 +418,15 @@ export default function DashboardPage() {
           <CardHeader className="mb-3">
             <div>
               <CardTitle>Saldo per Akun</CardTitle>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              <p className="ui-desc text-xs text-[var(--text-secondary)] mt-0.5">
                 Ringkasan saldo tiap bank, e-wallet, dan dompet tunai
               </p>
             </div>
             <Link
               href="/app/accounts"
-              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 shrink-0"
+              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
             >
-              Kelola & Transfer <ArrowRight className="w-3.5 h-3.5" />
+              Kelola &amp; Transfer <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </CardHeader>
           <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-1 -mx-1 px-1 sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible">
@@ -522,14 +526,14 @@ export default function DashboardPage() {
         <Card className="lg:col-span-5 flex flex-col">
           <CardHeader>
             <div>
-              <CardTitle>Status Anggaran Bulan Ini</CardTitle>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              <CardTitle>Status Anggaran</CardTitle>
+              <p className="ui-desc text-xs text-[var(--text-secondary)] mt-0.5">
                 Kategori yang perlu perhatian ditampilkan paling atas
               </p>
             </div>
             <Link
               href="/app/budgets"
-              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 shrink-0"
+              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
             >
               Kelola <ArrowRight className="w-3.5 h-3.5" />
             </Link>
@@ -569,13 +573,13 @@ export default function DashboardPage() {
           <CardHeader>
             <div>
               <CardTitle>5 Transaksi Terbaru</CardTitle>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              <p className="ui-desc text-xs text-[var(--text-secondary)] mt-0.5">
                 Aktivitas pemasukan & pengeluaran terakhir
               </p>
             </div>
             <Link
               href="/app/transactions"
-              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 shrink-0"
+              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
             >
               Lihat Semua <ArrowRight className="w-3.5 h-3.5" />
             </Link>
@@ -631,13 +635,13 @@ export default function DashboardPage() {
           <CardHeader>
             <div>
               <CardTitle>Target Keuangan Aktif</CardTitle>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              <p className="ui-desc text-xs text-[var(--text-secondary)] mt-0.5">
                 Alokasi tabungan terpisah dari pengeluaran
               </p>
             </div>
             <Link
               href="/app/goals"
-              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 shrink-0"
+              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
             >
               Kelola Target <ArrowRight className="w-3.5 h-3.5" />
             </Link>

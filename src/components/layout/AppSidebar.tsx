@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   CalendarDays,
+  ClipboardCheck,
   DatabaseBackup,
   FileSpreadsheet,
   Globe,
@@ -37,6 +38,7 @@ export const INSIGHTS_NAV_ITEMS = [
   { href: '/app/analytics', label: 'Analitik', icon: BarChart3 },
   { href: '/app/forecast', label: 'Forecast', icon: TrendingUp },
   { href: '/app/reports', label: 'Laporan', icon: FileSpreadsheet },
+  { href: '/app/review', label: 'Tinjauan Bulanan', icon: ClipboardCheck },
 ] as const;
 
 export const PLANNING_NAV_ITEMS = [

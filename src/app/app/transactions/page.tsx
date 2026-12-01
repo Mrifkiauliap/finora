@@ -6,13 +6,16 @@ import { useRouter } from 'next/navigation';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowLeftRight,
+  FolderSync,
   Pencil,
   Plus,
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Tags,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { CategoryBadge } from '@/components/shared/CategoryBadge';
@@ -36,6 +39,9 @@ import {
   getMonthDateBounds,
 } from '@/domain/dates';
 import {
+  bulkDeleteTransactions,
+  bulkUpdateTransactionsAccount,
+  bulkUpdateTransactionsCategory,
   deleteTransaction,
   queryTransactions,
   type TransactionQueryResult,
@@ -62,6 +68,14 @@ export default function TransactionsPage() {
   const [mobileFilterOpen, setMobileFilterOpen] = React.useState(false);
   const [deleteTarget, setDeleteTarget] = React.useState<TransactionView | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false);
+  const [bulkAccountOpen, setBulkAccountOpen] = React.useState(false);
+  const [bulkCategoryOpen, setBulkCategoryOpen] = React.useState(false);
+  const [bulkTargetAccountId, setBulkTargetAccountId] = React.useState('');
+  const [bulkTargetCategoryId, setBulkTargetCategoryId] = React.useState('');
+  const [bulkProcessing, setBulkProcessing] = React.useState(false);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => {
@@ -148,6 +162,126 @@ export default function TransactionsPage() {
   const loading = !bootstrapReady || queryState === undefined;
   const result = queryState?.data;
   const totalPages = result ? Math.max(1, Math.ceil(result.totalCount / pageSize)) : 1;
+
+  React.useEffect(() => {
+    setSelectedIds(new Set());
+  }, [
+    startDate,
+    endDate,
+    typeFilter,
+    categoryFilter,
+    accountFilter,
+    paymentFilter,
+    debouncedSearch,
+    sortBy,
+    sortDir,
+    page,
+  ]);
+
+  const activeAccounts = React.useMemo(
+    () => accounts.filter((a) => !a.isArchived),
+    [accounts]
+  );
+
+  const visibleItems = result?.items ?? [];
+  const allVisibleSelected =
+    visibleItems.length > 0 && visibleItems.every((item) => selectedIds.has(item.id));
+
+  const selectedItems = React.useMemo(
+    () => visibleItems.filter((tx) => selectedIds.has(tx.id)),
+    [visibleItems, selectedIds]
+  );
+
+  const selectedTypes = React.useMemo(
+    () => Array.from(new Set(selectedItems.map((tx) => tx.type))),
+    [selectedItems]
+  );
+  const singleSelectedType: TransactionType | null =
+    selectedTypes.length === 1 ? (selectedTypes[0] ?? null) : null;
+
+  const eligibleBulkCategories = React.useMemo(() => {
+    if (!singleSelectedType) return [];
+    return categories
+      .filter((c) => !c.isArchived && c.type === singleSelectedType)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [categories, singleSelectedType]);
+
+  const toggleSelectId = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(visibleItems.map((tx) => tx.id)));
+    }
+  };
+
+  const openBulkAccountDialog = () => {
+    setBulkTargetAccountId(activeAccounts[0]?.id ?? '');
+    setBulkAccountOpen(true);
+  };
+
+  const openBulkCategoryDialog = () => {
+    setBulkTargetCategoryId(eligibleBulkCategories[0]?.id ?? '');
+    setBulkCategoryOpen(true);
+  };
+
+  const handleBulkDeleteConfirm = async () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    setBulkProcessing(true);
+    const res = await bulkDeleteTransactions(ids);
+    setBulkProcessing(false);
+    setBulkDeleteOpen(false);
+    if (!res.ok) {
+      showToast(res.error.message, 'error');
+      return;
+    }
+    setSelectedIds(new Set());
+    showToast(`${res.data.deletedCount} transaksi berhasil dihapus.`);
+  };
+
+  const handleBulkAccountSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0 || !bulkTargetAccountId) return;
+    setBulkProcessing(true);
+    const res = await bulkUpdateTransactionsAccount(ids, bulkTargetAccountId);
+    setBulkProcessing(false);
+    if (!res.ok) {
+      showToast(res.error.message, 'error');
+      return;
+    }
+    setBulkAccountOpen(false);
+    setSelectedIds(new Set());
+    showToast(`${res.data.updatedCount} transaksi dipindahkan ke akun baru.`);
+  };
+
+  const handleBulkCategorySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0 || !bulkTargetCategoryId) return;
+    setBulkProcessing(true);
+    const res = await bulkUpdateTransactionsCategory(ids, bulkTargetCategoryId);
+    setBulkProcessing(false);
+    if (!res.ok) {
+      showToast(res.error.message, 'error');
+      return;
+    }
+    setBulkCategoryOpen(false);
+    setSelectedIds(new Set());
+    showToast(`Kategori ${res.data.updatedCount} transaksi berhasil diperbarui.`);
+  };
 
   const filterControls = (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
@@ -399,12 +533,73 @@ export default function TransactionsPage() {
         )
       ) : (
         <>
+          {/* Bulk Action Bar */}
+          {selectedIds.size > 0 ? (
+            <Card className="sticky top-16 z-20 p-3 sm:px-4 border-emerald-500/40 bg-[var(--bg-surface)] shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center justify-between sm:justify-start gap-3">
+                <span className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                  {selectedIds.size} transaksi dipilih
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds(new Set())}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  Batal
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={activeAccounts.length === 0}
+                  onClick={openBulkAccountDialog}
+                >
+                  <FolderSync className="w-3.5 h-3.5" />
+                  Pindah Akun
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={!singleSelectedType || eligibleBulkCategories.length === 0}
+                  title={
+                    !singleSelectedType
+                      ? 'Pilih transaksi dengan 1 tipe saja (pemasukan atau pengeluaran) untuk ubah kategori.'
+                      : 'Ubah kategori seluruh transaksi terpilih'
+                  }
+                  onClick={openBulkCategoryDialog}
+                >
+                  <Tags className="w-3.5 h-3.5" />
+                  Ubah Kategori
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => setBulkDeleteOpen(true)}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Hapus ({selectedIds.size})
+                </Button>
+              </div>
+            </Card>
+          ) : null}
+
           {/* Desktop Table */}
           <Card className="hidden md:block p-0 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-secondary)]">
+                    <th className="py-3.5 pl-4 pr-2 w-10">
+                      <input
+                        type="checkbox"
+                        aria-label="Pilih semua transaksi di halaman ini"
+                        checked={allVisibleSelected}
+                        onChange={toggleSelectAllVisible}
+                        className="h-4 w-4 rounded accent-[var(--accent-primary)] cursor-pointer"
+                      />
+                    </th>
                     <th className="py-3.5 px-4">Tanggal</th>
                     <th className="py-3.5 px-4">Kategori</th>
                     <th className="py-3.5 px-4">Akun</th>
@@ -415,14 +610,29 @@ export default function TransactionsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
-                  {result.items.map((tx) => (
-                    <tr
-                      key={tx.id}
-                      className="hover:bg-[var(--bg-elevated)]/60 transition-colors"
-                    >
-                      <td className="py-3.5 px-4 whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
-                        {formatIndonesianDate(tx.date)}
-                      </td>
+                  {result.items.map((tx) => {
+                    const checked = selectedIds.has(tx.id);
+                    return (
+                      <tr
+                        key={tx.id}
+                        className={
+                          checked
+                            ? 'bg-emerald-500/5 hover:bg-emerald-500/10 transition-colors'
+                            : 'hover:bg-[var(--bg-elevated)]/60 transition-colors'
+                        }
+                      >
+                        <td className="py-3.5 pl-4 pr-2">
+                          <input
+                            type="checkbox"
+                            aria-label={`Pilih transaksi ${tx.categoryName} ${tx.date}`}
+                            checked={checked}
+                            onChange={() => toggleSelectId(tx.id)}
+                            className="h-4 w-4 rounded accent-[var(--accent-primary)] cursor-pointer"
+                          />
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
+                          {formatIndonesianDate(tx.date)}
+                        </td>
                       <td className="py-3.5 px-4">
                         <CategoryBadge
                           name={tx.categoryName}
@@ -476,7 +686,8 @@ export default function TransactionsPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -484,9 +695,34 @@ export default function TransactionsPage() {
 
           {/* Mobile Stacked List */}
           <div className="md:hidden space-y-2.5">
-            {result.items.map((tx) => (
-              <Card key={tx.id} className="p-4">
+            <div className="flex items-center justify-between px-1">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  onChange={toggleSelectAllVisible}
+                  className="h-4 w-4 rounded accent-[var(--accent-primary)] cursor-pointer"
+                />
+                <span>Pilih semua di halaman ({visibleItems.length})</span>
+              </label>
+            </div>
+            {result.items.map((tx) => {
+              const checked = selectedIds.has(tx.id);
+              return (
+              <Card
+                key={tx.id}
+                className={checked ? 'p-4 border-emerald-500/50 bg-emerald-500/5' : 'p-4'}
+              >
                 <div className="flex items-start justify-between gap-3">
+                  <div className="pt-0.5 shrink-0">
+                    <input
+                      type="checkbox"
+                      aria-label={`Pilih transaksi ${tx.categoryName} ${tx.date}`}
+                      checked={checked}
+                      onChange={() => toggleSelectId(tx.id)}
+                      className="h-4 w-4 rounded accent-[var(--accent-primary)] cursor-pointer"
+                    />
+                  </div>
                   <div className="min-w-0 flex-1">
                     <CategoryBadge
                       name={tx.categoryName}
@@ -533,7 +769,8 @@ export default function TransactionsPage() {
                   </div>
                 </div>
               </Card>
-            ))}
+              );
+            })}
           </div>
 
           {/* Pagination */}
@@ -593,6 +830,105 @@ export default function TransactionsPage() {
         loading={deleting}
         onConfirm={handleConfirmDelete}
       />
+
+      {/* Bulk Delete Confirm */}
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        title={`Hapus ${selectedIds.size} Transaksi?`}
+        description={`Sebanyak ${selectedIds.size} transaksi terpilih akan dihapus permanen dari penyimpanan lokal dan saldo akun akan menyesuaikan otomatis.`}
+        confirmLabel={`Hapus ${selectedIds.size} Transaksi`}
+        loading={bulkProcessing}
+        onConfirm={handleBulkDeleteConfirm}
+      />
+
+      {/* Bulk Move Account Dialog */}
+      <Dialog open={bulkAccountOpen} onOpenChange={setBulkAccountOpen}>
+        <DialogContent
+          title="Pindah Akun Massal"
+          description={`Pindahkan ${selectedIds.size} transaksi terpilih ke akun lain.`}
+        >
+          <form onSubmit={(e) => void handleBulkAccountSubmit(e)} className="space-y-4">
+            <div>
+              <label
+                htmlFor="bulk-account-select"
+                className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
+              >
+                Akun Tujuan
+              </label>
+              <NativeSelect
+                id="bulk-account-select"
+                value={bulkTargetAccountId}
+                onChange={(e) => setBulkTargetAccountId(e.target.value)}
+                required
+              >
+                {activeAccounts.map((acc) => (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.name} ({ACCOUNT_TYPE_LABELS[acc.type]})
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setBulkAccountOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={bulkProcessing || !bulkTargetAccountId}>
+                {bulkProcessing ? 'Menyimpan...' : 'Pindahkan'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Change Category Dialog */}
+      <Dialog open={bulkCategoryOpen} onOpenChange={setBulkCategoryOpen}>
+        <DialogContent
+          title="Ubah Kategori Massal"
+          description={`Perbarui kategori untuk ${selectedIds.size} transaksi ${
+            singleSelectedType === 'income' ? 'pemasukan' : 'pengeluaran'
+          } terpilih.`}
+        >
+          <form onSubmit={(e) => void handleBulkCategorySubmit(e)} className="space-y-4">
+            <div>
+              <label
+                htmlFor="bulk-category-select"
+                className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
+              >
+                Kategori Baru
+              </label>
+              <NativeSelect
+                id="bulk-category-select"
+                value={bulkTargetCategoryId}
+                onChange={(e) => setBulkTargetCategoryId(e.target.value)}
+                required
+              >
+                {eligibleBulkCategories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setBulkCategoryOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={bulkProcessing || !bulkTargetCategoryId}>
+                {bulkProcessing ? 'Menyimpan...' : 'Simpan Kategori'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

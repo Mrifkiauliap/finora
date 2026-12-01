@@ -516,3 +516,149 @@ export async function queryTransactions(
     return mapDexieError(error);
   }
 }
+
+export async function bulkDeleteTransactions(
+  ids: string[],
+  database: FinoraDatabase = db
+): Promise<ServiceResult<{ deletedCount: number }>> {
+  const uniqueIds = Array.from(new Set(ids.filter((id) => id.trim().length > 0)));
+  if (uniqueIds.length === 0) {
+    return err('VALIDATION_ERROR', 'Pilih minimal satu transaksi untuk dihapus.');
+  }
+
+  try {
+    const deletedCount = await database.transaction('rw', database.transactions, async () => {
+      const existing = await database.transactions.bulkGet(uniqueIds);
+      const existingIds = existing
+        .filter((tx): tx is TransactionRecord => Boolean(tx))
+        .map((tx) => tx.id);
+      if (existingIds.length === 0) {
+        return 0;
+      }
+      await database.transactions.bulkDelete(existingIds);
+      return existingIds.length;
+    });
+    return ok({ deletedCount });
+  } catch (error) {
+    return mapDexieError(error);
+  }
+}
+
+export async function bulkUpdateTransactionsAccount(
+  ids: string[],
+  accountId: string,
+  database: FinoraDatabase = db
+): Promise<ServiceResult<{ updatedCount: number }>> {
+  const uniqueIds = Array.from(new Set(ids.filter((id) => id.trim().length > 0)));
+  if (uniqueIds.length === 0) {
+    return err('VALIDATION_ERROR', 'Pilih minimal satu transaksi untuk dipindahkan.');
+  }
+  if (!accountId.trim()) {
+    return err('VALIDATION_ERROR', 'Pilih akun tujuan.');
+  }
+
+  try {
+    const updatedCount = await database.transaction(
+      'rw',
+      database.accounts,
+      database.transactions,
+      async () => {
+        const account = await database.accounts.get(accountId);
+        if (!account) {
+          throw new ServiceDomainError({
+            code: 'NOT_FOUND',
+            message: 'Akun tujuan tidak ditemukan.',
+          });
+        }
+        if (account.isArchived) {
+          throw new ServiceDomainError({
+            code: 'BUSINESS_RULE_VIOLATION',
+            message: 'Akun yang sudah diarsipkan tidak dapat dipilih.',
+          });
+        }
+
+        const existing = await database.transactions.bulkGet(uniqueIds);
+        const nowIso = new Date().toISOString();
+        const toPut: TransactionRecord[] = [];
+        for (const tx of existing) {
+          if (!tx) continue;
+          toPut.push({
+            ...tx,
+            accountId,
+            updatedAt: nowIso,
+          });
+        }
+        if (toPut.length > 0) {
+          await database.transactions.bulkPut(toPut);
+        }
+        return toPut.length;
+      }
+    );
+
+    return ok({ updatedCount });
+  } catch (error) {
+    return mapDexieError(error);
+  }
+}
+
+export async function bulkUpdateTransactionsCategory(
+  ids: string[],
+  categoryId: string,
+  database: FinoraDatabase = db
+): Promise<ServiceResult<{ updatedCount: number }>> {
+  const uniqueIds = Array.from(new Set(ids.filter((id) => id.trim().length > 0)));
+  if (uniqueIds.length === 0) {
+    return err('VALIDATION_ERROR', 'Pilih minimal satu transaksi untuk diubah kategorinya.');
+  }
+  if (!categoryId.trim()) {
+    return err('VALIDATION_ERROR', 'Pilih kategori tujuan.');
+  }
+
+  try {
+    const updatedCount = await database.transaction(
+      'rw',
+      database.categories,
+      database.transactions,
+      async () => {
+        const category = await database.categories.get(categoryId);
+        if (!category) {
+          throw new ServiceDomainError({
+            code: 'NOT_FOUND',
+            message: 'Kategori tujuan tidak ditemukan.',
+          });
+        }
+        if (category.isArchived) {
+          throw new ServiceDomainError({
+            code: 'BUSINESS_RULE_VIOLATION',
+            message: 'Kategori yang sudah diarsipkan tidak dapat dipilih.',
+          });
+        }
+
+        const existing = await database.transactions.bulkGet(uniqueIds);
+        const validTxs = existing.filter((tx): tx is TransactionRecord => Boolean(tx));
+        if (validTxs.some((tx) => tx.type !== category.type)) {
+          throw new ServiceDomainError({
+            code: 'BUSINESS_RULE_VIOLATION',
+            message:
+              'Semua transaksi terpilih harus memiliki tipe yang sama dengan kategori tujuan.',
+          });
+        }
+
+        const nowIso = new Date().toISOString();
+        const toPut = validTxs.map((tx) => ({
+          ...tx,
+          categoryId,
+          updatedAt: nowIso,
+        }));
+        if (toPut.length > 0) {
+          await database.transactions.bulkPut(toPut);
+        }
+        return toPut.length;
+      }
+    );
+
+    return ok({ updatedCount });
+  } catch (error) {
+    return mapDexieError(error);
+  }
+}

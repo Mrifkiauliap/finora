@@ -71,7 +71,7 @@ export default function ForecastPage() {
       {/* Top Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <p className="text-sm text-[var(--text-secondary)]">
+          <p className="ui-desc text-sm text-[var(--text-secondary)]">
             Proyeksi saldo ke depan berdasarkan saldo akun aktif, rata-rata belanja 30 hari terakhir, dan jadwal berulang.
           </p>
         </div>
@@ -260,9 +260,9 @@ export default function ForecastPage() {
             </div>
             <div>
               <h2 className="text-base font-bold text-[var(--text-primary)]">
-                Simulator Skenario Keuangan (*What-If*)
+                Simulator Skenario (What-If)
               </h2>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              <p className="ui-desc text-xs text-[var(--text-secondary)] mt-0.5">
                 Uji dampak penghematan belanja harian atau tambahan pemasukan/beban bulanan secara langsung tanpa mengubah data asli.
               </p>
             </div>
@@ -378,7 +378,7 @@ export default function ForecastPage() {
             </div>
             <Link
               href="/app/budgets"
-              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline"
+              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline whitespace-nowrap shrink-0"
             >
               Atur Anggaran →
             </Link>
@@ -458,7 +458,7 @@ export default function ForecastPage() {
             </div>
             <Link
               href="/app/recurring"
-              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline"
+              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline whitespace-nowrap shrink-0"
             >
               Kelola Berulang →
             </Link>

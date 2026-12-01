@@ -22,6 +22,8 @@ export type RecurringFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
 
 export type ThemePreference = 'dark' | 'light' | 'system';
 
+export type UiDensity = 'minimal' | 'standard' | 'detailed';
+
 export type BudgetStatus = 'safe' | 'warning' | 'exceeded';
 
 export interface AccountRecord {
@@ -140,6 +142,7 @@ export type RecurringTransactionRecordV1 = Omit<RecurringTransactionRecord, 'acc
 export interface AppSettingsRecord {
   id: 'default';
   theme: ThemePreference;
+  uiDensity?: UiDensity;
   currency: 'IDR';
   locale: 'id-ID';
   firstDayOfWeek: 0 | 1;

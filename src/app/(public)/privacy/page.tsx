@@ -59,7 +59,7 @@ export default function PrivacyPage() {
               Penyimpanan browser bersifat lokal di perangkat yang sedang dipakai; tidak ada sinkronisasi cloud otomatis, namun Anda dapat menyinkronkan data langsung antar HP &amp; laptop secara terenkripsi P2P lewat menu <strong className="text-[var(--text-primary)]">Sync P2P</strong> atau lewat file <strong className="text-[var(--text-primary)]">Backup &amp; Restore</strong>.
             </li>
             <li>
-              Penyimpanan browser dan file cadangan yang Anda unduh tidak otomatis dienkripsi dengan kata sandi, sehingga simpanlah file cadangan Anda di folder pribadi yang aman.
+              Untuk cadangan yang lebih aman, aktifkan opsi <strong className="text-[var(--text-primary)]">Enkripsi Kata Sandi (AES-256-GCM)</strong> saat mengunduh cadangan (<code className="text-[var(--text-primary)]">.enc.json</code>). Tanpa opsi tersebut, file JSON cadangan tidak dienkripsi oleh kata sandi sehingga simpanlah di folder pribadi yang aman.
             </li>
             <li>
               Membuka aplikasi lewat jendela Incognito/Private atau menghapus data situs di pengaturan browser akan menghapus catatan keuangan Anda. Biasakan membuat cadangan secara berkala lewat menu <strong className="text-[var(--text-primary)]">Backup &amp; Restore</strong>.
@@ -69,10 +69,10 @@ export default function PrivacyPage() {
 
         <section className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-6 space-y-2.5 shadow-[var(--card-shadow)]">
           <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-            4. Kontrol Privasi Layar &amp; Penghapusan Data
+            4. Kunci PIN Lokal, Privasi Layar &amp; Penghapusan Data
           </h2>
           <p>
-            Anda dapat menyamarkan seluruh angka saldo dalam satu klik lewat tombol mata di bagian atas aplikasi saat berada di tempat umum, atau menghapus seluruh catatan kapan saja melalui menu <strong className="text-[var(--text-primary)]">Pengaturan</strong>.
+            Anda dapat mengaktifkan <strong className="text-[var(--text-primary)]">Kunci PIN Lokal</strong> (4–6 digit dengan auto-lock saat idle), menyamarkan seluruh angka saldo dalam satu klik lewat tombol mata di bagian atas aplikasi, atau menghapus seluruh catatan kapan saja melalui menu <strong className="text-[var(--text-primary)]">Pengaturan</strong>.
           </p>
         </section>
       </div>

@@ -1,5 +1,5 @@
 /* eslint-disable no-restricted-globals */
-const CACHE_VERSION = 'v1.3.1';
+const CACHE_VERSION = 'v1.4.0';
 const APP_SHELL_CACHE = `finora-shell-${CACHE_VERSION}`;
 const STATIC_CACHE = `finora-static-${CACHE_VERSION}`;
 
@@ -22,6 +22,7 @@ const PRECACHE_ROUTES = [
   '/app/analytics',
   '/app/forecast',
   '/app/reports',
+  '/app/review',
   '/app/sync',
   '/app/changelog',
   '/app/settings',
@@ -96,7 +97,7 @@ self.addEventListener('fetch', (event) => {
         const cached = await cache.match(request);
         if (cached) return cached;
         const networkResponse = await fetch(request);
-        if (networkResponse.ok) {
+        if (networkResponse.ok && networkResponse.type === 'basic') {
           cache.put(request, networkResponse.clone());
         }
         return networkResponse;
@@ -125,7 +126,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetchWithTimeout(request, 3000)
         .then(async (networkResponse) => {
-          if (networkResponse.ok) {
+          if (networkResponse.ok && networkResponse.type === 'basic') {
             const cache = await caches.open(APP_SHELL_CACHE);
             cache.put(request, networkResponse.clone());
           }
@@ -133,7 +134,9 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(async () => {
           const cache = await caches.open(APP_SHELL_CACHE);
-          const cached = await cache.match(request);
+          const cached =
+            (await cache.match(request)) ||
+            (await cache.match(request, { ignoreSearch: true }));
           if (cached) return cached;
           const offlineFallback = await cache.match('/offline');
           if (offlineFallback) return offlineFallback;

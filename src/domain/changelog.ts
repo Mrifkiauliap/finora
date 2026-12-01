@@ -27,6 +27,80 @@ export const CHANGELOG_CHANGE_LABELS: Record<ChangelogChangeType, string> = {
 
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: '1.4.0',
+    date: '2026-12-02',
+    title: 'Brankas Backup Terenkripsi, Pencarian Global, Aksi Massal & Tinjauan Bulanan',
+    summary:
+      'Menghadirkan keamanan cadangan data berenkripsi AES-256-GCM, pencarian global instan langsung ke data lokal lewat Ctrl+K, pengelolaan banyak transaksi sekaligus, deteksi anomali tagihan, serta halaman Tinjauan Bulanan siap cetak.',
+    highlights: [
+      'Backup AES-256-GCM',
+      'Pencarian Global Ctrl+K',
+      'Aksi Massal Transaksi',
+      'Tinjauan Bulanan PDF',
+      'Mode Tampilan UI',
+      'Skor Kesehatan 5 Pilar',
+      'Perbaikan QR Sync P2P',
+      'Instal PWA di Pengaturan',
+      'Integritas & Anomali Tagihan',
+    ],
+    changes: [
+      {
+        type: 'added',
+        title: 'Tombol Instal Aplikasi (PWA) di Pengaturan & Optimasi PWA',
+        description:
+          'Menambahkan kartu Instal Aplikasi (PWA) di Pengaturan → Data & Sistem serta Ctrl+K lengkap dengan status pemasangan dan panduan iOS Safari. Mengoptimalkan manifest PWA (orientasi fleksibel + shortcut Tinjauan Bulanan), fallback cache offline rute berparameter, serta pengecekan pembaruan SW otomatis saat aplikasi kembali aktif.',
+      },
+      {
+        type: 'improved',
+        title: 'Skor Kesehatan Keuangan 5 Pilar Berbasis Standar Ekonom & Perencana Keuangan',
+        description:
+          'Meningkatkan indikator kesehatan dari 3 menjadi 5 pilar terukur (FinHealth, CFP/FPSB, OJK & aturan 50/30/20): Arus Kas (25%), Rasio Tabungan >= 20% (20%), Dana Darurat 3–6 bulan pengeluaran (20%), Beban Utang <= 35% (20%), dan Disiplin Anggaran (15%).',
+      },
+      {
+        type: 'improved',
+        title: 'Perbaikan QR Code Scanner, Perbesar QR & Responsif Sync P2P Mobile',
+        description:
+          'Menstabilkan kamera scanner agar tidak restart saat state berubah, fallback otomatis ke jsQR resolusi 1080p saat BarcodeDetector gagal membaca QR padat, tombol Ganti Kamera, fitur Pilih Foto QR dari galeri, tombol Perbesar QR kontras tinggi, auto-connect saat QR Balasan terbaca, dan tata letak tombol mobile lebih rapi.',
+      },
+      {
+        type: 'improved',
+        title: 'Mode Tampilan UI (Minimalis, Standar, Lengkap) & Optimasi Responsif Mobile',
+        description:
+          'Tambahan pilihan Gaya Tampilan di Pengaturan → Umum serta Cmd/Ctrl+K untuk beralih antara mode Minimalis (ringkas), Standar (default), atau Lengkap. Memperbaiki badge yang terpotong/turun baris, meniadakan tombol FAB bawah yang menutupi tombol kartu, merapikan judul header mobile, label sumbu grafik Y, serta teks What-If di halaman Forecast.',
+      },
+      {
+        type: 'added',
+        title: 'Backup Terenkripsi Kata Sandi (AES-256-GCM + PBKDF2)',
+        description:
+          'Saat mengekspor cadangan JSON, kini tersedia opsi enkripsi kata sandi berstandar AES-256-GCM (.enc.json) di sisi perangkat. Saat memulihkan, Finora otomatis mendeteksi berkas terenkripsi dan meminta kata sandi sebelum pratinjau.',
+      },
+      {
+        type: 'added',
+        title: 'Pencarian Global Data Lokal di Command Palette (Ctrl+K)',
+        description:
+          'Mengetik minimal 2 karakter di Ctrl+K kini mencari transaksi, akun & dompet, target tabungan, hingga catatan utang/piutang secara instan untuk langsung dibuka.',
+      },
+      {
+        type: 'added',
+        title: 'Aksi Massal di Daftar Transaksi',
+        description:
+          'Pilih beberapa atau seluruh transaksi di halaman aktif (desktop maupun mobile) untuk hapus massal, pindah akun, atau ubah kategori dalam satu transaksi atomik.',
+      },
+      {
+        type: 'added',
+        title: 'Tinjauan Keuangan Bulanan (/app/review) & Deteksi Anomali Tagihan',
+        description:
+          'Halaman ringkasan eksekutif 1 halaman siap cetak PDF berisi perbandingan bulan lalu (MoM), 3 pilar Skor Kesehatan Finansial, top 3 kategori pengeluaran, hari terboros, serta deteksi jatuh tempo mendesak atau lonjakan tagihan >= 25%.',
+      },
+      {
+        type: 'added',
+        title: 'Pemeriksaan & Perbaikan Otomatis Integritas Data',
+        description:
+          'Tersedia fitur Pemeriksaan Integritas Data di Pengaturan → Data & Sistem untuk mendeteksi referensi akun/kategori yatim serta sinkronisasi saldo target/utang dan memperbaikinya otomatis secara atomik.',
+      },
+    ],
+  },
+  {
     version: '1.3.1',
     date: '2026-12-02',
     title: 'Biaya Admin Transfer Pengeluaran, UX Mobile Lebih Gesit & Optimasi Kinerja',

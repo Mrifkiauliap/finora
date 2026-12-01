@@ -7,7 +7,9 @@ import {
   ArrowLeftRight,
   BarChart3,
   CalendarDays,
+  ClipboardCheck,
   DatabaseBackup,
+  Download,
   Eye,
   EyeOff,
   FileSpreadsheet,
@@ -32,9 +34,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useAppContext } from '@/components/providers/AppProviders';
+import { db } from '@/db/database';
+import { formatIndonesianDate } from '@/domain/dates';
+import { formatIdr } from '@/domain/money';
 import { cn } from '@/lib/cn';
 
-type CommandGroup = 'Aksi Cepat' | 'Navigasi' | 'Pengaturan';
+type CommandGroup = 'Aksi Cepat' | 'Data Lokal' | 'Navigasi' | 'Pengaturan';
 
 interface CommandItem {
   id: string;
@@ -46,7 +51,7 @@ interface CommandItem {
   onSelect: () => void;
 }
 
-const GROUP_ORDER: CommandGroup[] = ['Aksi Cepat', 'Navigasi', 'Pengaturan'];
+const GROUP_ORDER: CommandGroup[] = ['Aksi Cepat', 'Data Lokal', 'Navigasi', 'Pengaturan'];
 
 export function CommandPalette({
   open,
@@ -59,6 +64,10 @@ export function CommandPalette({
   const {
     resolvedTheme,
     setThemePreference,
+    uiDensity,
+    setUiDensity,
+    canInstallPwa,
+    promptInstallPwa,
     isMasked,
     togglePrivacyMask,
     isPinLockEnabled,
@@ -66,8 +75,11 @@ export function CommandPalette({
   } = useAppContext();
   const [query, setQuery] = React.useState('');
   const [activeIndex, setActiveIndex] = React.useState(0);
+  const [liveItems, setLiveItems] = React.useState<CommandItem[]>([]);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const itemRefs = React.useRef<Record<string, HTMLButtonElement | null>>({});
+  const routerRef = React.useRef(router);
+  routerRef.current = router;
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -100,8 +112,137 @@ export function CommandPalette({
     if (open) {
       setQuery('');
       setActiveIndex(0);
+      setLiveItems([]);
     }
   }, [open]);
+
+  React.useEffect(() => {
+    const trimmed = query.trim().toLowerCase();
+    if (!open || trimmed.length < 2) {
+      setLiveItems((prev) => (prev.length === 0 ? prev : []));
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const [transactions, accounts, categories, debts, goals] = await Promise.all([
+            db.transactions.toArray(),
+            db.accounts.toArray(),
+            db.categories.toArray(),
+            db.debts.toArray(),
+            db.financialGoals.toArray(),
+          ]);
+
+          if (cancelled) return;
+
+          const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
+          const accountMap = new Map(accounts.map((a) => [a.id, a.name]));
+          const results: CommandItem[] = [];
+
+          const matchedAccounts = accounts
+            .filter(
+              (a) =>
+                a.name.toLowerCase().includes(trimmed) ||
+                a.provider.toLowerCase().includes(trimmed)
+            )
+            .slice(0, 3);
+
+          for (const acc of matchedAccounts) {
+            results.push({
+              id: `live-acc-${acc.id}`,
+              group: 'Data Lokal',
+              label: `Akun: ${acc.name}${acc.provider ? ` (${acc.provider})` : ''}`,
+              keywords: [],
+              icon: Wallet,
+              shortcut: 'Akun',
+              onSelect: () => routerRef.current.push(`/app/accounts/${acc.id}`),
+            });
+          }
+
+          const matchedTxs = transactions
+            .filter((tx) => {
+              const catName = categoryMap.get(tx.categoryId) ?? '';
+              const accName = accountMap.get(tx.accountId) ?? '';
+              return (
+                tx.note.toLowerCase().includes(trimmed) ||
+                catName.toLowerCase().includes(trimmed) ||
+                accName.toLowerCase().includes(trimmed) ||
+                String(tx.amount).includes(trimmed)
+              );
+            })
+            .sort((a, b) => b.date.localeCompare(a.date))
+            .slice(0, 5);
+
+          for (const tx of matchedTxs) {
+            const catName = categoryMap.get(tx.categoryId) ?? 'Transaksi';
+            const amountText = isMasked ? 'Rp •••••' : formatIdr(tx.amount);
+            const titlePart = tx.note ? `${tx.note} (${catName})` : catName;
+            results.push({
+              id: `live-tx-${tx.id}`,
+              group: 'Data Lokal',
+              label: `${titlePart} • ${amountText} • ${formatIndonesianDate(tx.date)}`,
+              keywords: [],
+              icon: ArrowLeftRight,
+              shortcut: tx.type === 'income' ? 'Masuk' : 'Keluar',
+              onSelect: () => routerRef.current.push(`/app/transactions/${tx.id}/edit`),
+            });
+          }
+
+          const matchedDebts = debts
+            .filter(
+              (d) =>
+                d.personName.toLowerCase().includes(trimmed) ||
+                d.note.toLowerCase().includes(trimmed)
+            )
+            .slice(0, 3);
+
+          for (const d of matchedDebts) {
+            const amountText = isMasked ? 'Rp •••••' : formatIdr(d.totalAmount);
+            results.push({
+              id: `live-debt-${d.id}`,
+              group: 'Data Lokal',
+              label: `${d.direction === 'payable' ? 'Utang' : 'Piutang'}: ${d.personName} • ${amountText}`,
+              keywords: [],
+              icon: HandCoins,
+              shortcut: d.status === 'settled' ? 'Lunas' : 'Aktif',
+              onSelect: () => routerRef.current.push('/app/debts'),
+            });
+          }
+
+          const matchedGoals = goals
+            .filter((g) => g.name.toLowerCase().includes(trimmed))
+            .slice(0, 3);
+
+          for (const g of matchedGoals) {
+            results.push({
+              id: `live-goal-${g.id}`,
+              group: 'Data Lokal',
+              label: `Target: ${g.name}`,
+              keywords: [],
+              icon: Target,
+              shortcut: 'Target',
+              onSelect: () => routerRef.current.push('/app/goals'),
+            });
+          }
+
+          if (!cancelled) {
+            setLiveItems(results);
+          }
+        } catch {
+          if (!cancelled) {
+            setLiveItems((prev) => (prev.length === 0 ? prev : []));
+          }
+        }
+      })();
+    }, 150);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isMasked, open, query]);
 
   const items = React.useMemo<CommandItem[]>(
     () => [
@@ -139,6 +280,24 @@ export function CommandPalette({
         onSelect: () => void setThemePreference(resolvedTheme === 'dark' ? 'light' : 'dark'),
       },
       {
+        id: 'quick-density',
+        group: 'Aksi Cepat',
+        label: `Gaya Tampilan (${
+          uiDensity === 'minimal' ? 'Minimalis' : uiDensity === 'detailed' ? 'Lengkap' : 'Standar'
+        }) — Ganti Mode`,
+        keywords: ['minimalis', 'standar', 'lengkap', 'tampilan', 'density', 'padat'],
+        icon: LayoutDashboard,
+        onSelect: () => {
+          const next =
+            uiDensity === 'minimal'
+              ? 'standard'
+              : uiDensity === 'standard'
+              ? 'detailed'
+              : 'minimal';
+          void setUiDensity(next);
+        },
+      },
+      {
         id: 'quick-backup',
         group: 'Aksi Cepat',
         label: 'Backup & Restore Data',
@@ -154,6 +313,18 @@ export function CommandPalette({
         icon: RefreshCw,
         onSelect: () => router.push('/app/sync'),
       },
+      ...(canInstallPwa
+        ? [
+            {
+              id: 'quick-install-pwa',
+              group: 'Aksi Cepat' as const,
+              label: 'Instal Aplikasi Finora (PWA)',
+              keywords: ['install', 'pasang', 'pwa', 'aplikasi', 'homescreen'],
+              icon: Download,
+              onSelect: () => void promptInstallPwa(),
+            },
+          ]
+        : []),
       ...(isPinLockEnabled
         ? [
             {
@@ -255,6 +426,14 @@ export function CommandPalette({
         onSelect: () => router.push('/app/reports'),
       },
       {
+        id: 'nav-review',
+        group: 'Navigasi',
+        label: 'Tinjauan Bulanan',
+        keywords: ['review', 'bulanan', 'eksekutif', 'ringkasan bulan', 'cetak'],
+        icon: ClipboardCheck,
+        onSelect: () => router.push('/app/review'),
+      },
+      {
         id: 'set-categories',
         group: 'Pengaturan',
         label: 'Kategori',
@@ -288,26 +467,32 @@ export function CommandPalette({
       },
     ],
     [
+      canInstallPwa,
       isMasked,
       isPinLockEnabled,
       lockAppNow,
+      promptInstallPwa,
       resolvedTheme,
       router,
       setThemePreference,
+      setUiDensity,
       togglePrivacyMask,
+      uiDensity,
     ]
   );
 
   const filteredItems = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
-      (item) =>
-        item.label.toLowerCase().includes(q) ||
-        item.group.toLowerCase().includes(q) ||
-        item.keywords.some((kw) => kw.toLowerCase().includes(q))
-    );
-  }, [items, query]);
+    const staticMatches = !q
+      ? items
+      : items.filter(
+          (item) =>
+            item.label.toLowerCase().includes(q) ||
+            item.group.toLowerCase().includes(q) ||
+            item.keywords.some((kw) => kw.toLowerCase().includes(q))
+        );
+    return q.length >= 2 ? [...staticMatches, ...liveItems] : staticMatches;
+  }, [items, liveItems, query]);
 
   const groupedSections = React.useMemo(() => {
     const sections: Array<{ group: CommandGroup; items: Array<{ item: CommandItem; index: number }> }> = [];
@@ -391,7 +576,7 @@ export function CommandPalette({
                 setActiveIndex(0);
               }}
               onKeyDown={handleInputKeyDown}
-              placeholder="Ketik perintah atau cari fitur..."
+              placeholder="Cari menu, transaksi, akun, target, atau utang..."
               role="combobox"
               aria-label="Cari perintah"
               aria-expanded={true}

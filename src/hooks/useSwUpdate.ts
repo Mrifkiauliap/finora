@@ -16,16 +16,33 @@ export function useSwUpdate() {
     }
 
     let refreshing = false;
+    let lastUpdateCheck = Date.now();
+    const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
+    let activeRegistration: ServiceWorkerRegistration | null = null;
+
     const onControllerChange = () => {
       if (refreshing) return;
       refreshing = true;
       window.location.reload();
     };
+    const onVisibilityChange = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        activeRegistration &&
+        Date.now() - lastUpdateCheck >= UPDATE_CHECK_INTERVAL_MS
+      ) {
+        lastUpdateCheck = Date.now();
+        void activeRegistration.update().catch(() => {});
+      }
+    };
+
     navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
       .then((registration) => {
+        activeRegistration = registration;
         if (registration.waiting) {
           setWaitingWorker(registration.waiting);
           setUpdateAvailable(true);
@@ -51,6 +68,7 @@ export function useSwUpdate() {
 
     return () => {
       navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 

@@ -3,9 +3,12 @@ import { IsoUtcDatetimeSchema, WarningThresholdSchema } from './commonSchema';
 
 export const ThemePreferenceSchema = z.enum(['dark', 'light', 'system']);
 
+export const UiDensitySchema = z.enum(['minimal', 'standard', 'detailed']);
+
 export const UpdateSettingsSchema = z
   .object({
     theme: ThemePreferenceSchema.optional(),
+    uiDensity: UiDensitySchema.optional(),
     firstDayOfWeek: z.union([z.literal(0), z.literal(1)]).optional(),
     defaultWarningThresholdPct: WarningThresholdSchema.optional(),
     showBalancesMasked: z.boolean().optional(),
@@ -18,6 +21,7 @@ export const AppSettingsRecordSchema = z
   .object({
     id: z.literal('default'),
     theme: ThemePreferenceSchema,
+    uiDensity: UiDensitySchema.optional(),
     currency: z.literal('IDR'),
     locale: z.literal('id-ID'),
     firstDayOfWeek: z.union([z.literal(0), z.literal(1)]),

@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertTriangle,
+  BellRing,
   Calendar,
   CheckCircle2,
   Pencil,
@@ -30,6 +31,7 @@ import type {
   RecurringRuleView,
   TransactionType,
 } from '@/db/types';
+import { detectBillAnomalies } from '@/domain/billAnomaly';
 import {
   ACCOUNT_TYPE_ALLOWED_PAYMENT_METHODS,
   ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD,
@@ -84,6 +86,8 @@ export default function RecurringPage() {
 
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
   const accounts = useLiveQuery(() => db.accounts.toArray(), [], []);
+  const transactions = useLiveQuery(() => db.transactions.toArray(), [], []);
+  const rawRecurringRules = useLiveQuery(() => db.recurringTransactions.toArray(), [], []);
 
   const rulesState = useLiveQuery(async () => {
     if (!bootstrapReady) return null;
@@ -308,6 +312,16 @@ export default function RecurringPage() {
     };
   }, [rulesState]);
 
+  const billAnomalies = React.useMemo(() => {
+    if (!bootstrapReady) return [];
+    return detectBillAnomalies({
+      transactions,
+      recurringRules: rawRecurringRules,
+      categories,
+      today: getLocalToday(),
+    });
+  }, [bootstrapReady, categories, rawRecurringRules, transactions]);
+
   const loading = !bootstrapReady || rulesState === undefined;
 
   return (
@@ -374,6 +388,47 @@ export default function RecurringPage() {
             Beberapa aturan berulang mencapai batas aman 366 generasi sekaligus. Periksa tanggal mulai aturan Anda jika jadwal terlalu jauh di masa lalu.
           </p>
         </div>
+      ) : null}
+
+      {!loading && billAnomalies.length > 0 ? (
+        <Card className="p-4 border-amber-500/35 bg-amber-500/5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+              <BellRing className="w-4 h-4 text-[var(--status-warning)]" aria-hidden="true" />
+              <span>Deteksi Anomali Tagihan &amp; Jatuh Tempo</span>
+            </div>
+            <Badge tone="warning">{billAnomalies.length} Peringatan</Badge>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {billAnomalies.slice(0, 4).map((item) => (
+              <div
+                key={item.id}
+                className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 flex items-start justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <Badge tone={item.severity === 'danger' ? 'danger' : 'warning'}>
+                      {item.kind === 'upcoming_due' ? 'Jatuh Tempo' : 'Lonjakan'}
+                    </Badge>
+                    <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                      {item.title}
+                    </p>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-secondary)] mt-1">
+                    {isMasked ? 'Nominal disembunyikan saat mode privasi aktif.' : item.description}
+                  </p>
+                </div>
+                <MoneyText
+                  amount={item.amount}
+                  variant="expense"
+                  masked={isMasked}
+                  size="sm"
+                  className="font-bold shrink-0"
+                />
+              </div>
+            ))}
+          </div>
+        </Card>
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">

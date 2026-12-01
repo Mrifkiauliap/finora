@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { CheckCircle2, AlertTriangle, Info, X } from 'lucide-react';
 import { db } from '@/db/database';
-import type { AppSettingsRecord, ThemePreference } from '@/db/types';
+import type { AppSettingsRecord, ThemePreference, UiDensity } from '@/db/types';
 import { initializeApp } from '@/services/bootstrapService';
 import { updateSettings } from '@/services/settingsService';
 import { ErrorFallback } from '@/components/shared/ErrorFallback';
@@ -17,17 +17,28 @@ interface ToastItem {
   message: string;
 }
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+
 interface AppContextValue {
   settings: AppSettingsRecord | undefined;
   resolvedTheme: 'dark' | 'light';
+  uiDensity: UiDensity;
   isMasked: boolean;
   useCalculatorKeypad: boolean;
   isPinLockEnabled: boolean;
   isLocked: boolean;
+  canInstallPwa: boolean;
+  isPwaInstalled: boolean;
+  isIosDevice: boolean;
+  promptInstallPwa: () => Promise<'accepted' | 'dismissed' | 'unavailable'>;
   lockAppNow: () => void;
   unlockApp: () => void;
   togglePrivacyMask: () => Promise<void>;
   setThemePreference: (theme: ThemePreference) => Promise<void>;
+  setUiDensity: (density: UiDensity) => Promise<void>;
   showToast: (message: string, tone?: ToastTone) => void;
   bootstrapReady: boolean;
   recurringGeneratedCount: number;
@@ -56,6 +67,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = React.useState<ToastItem[]>([]);
   const [systemPrefersDark, setSystemPrefersDark] = React.useState(false);
   const [unlockedSession, setUnlockedSession] = React.useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] =
+    React.useState<BeforeInstallPromptEvent | null>(null);
+  const [isPwaInstalled, setIsPwaInstalled] = React.useState(false);
+  const [isIosDevice, setIsIosDevice] = React.useState(false);
   const prevPinEnabledRef = React.useRef<boolean | null>(null);
   const lastActivityRef = React.useRef<number>(Date.now());
 
@@ -173,12 +188,70 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   }, []);
 
   const themePref: ThemePreference = settings?.theme ?? 'light';
+  const uiDensity: UiDensity = settings?.uiDensity ?? 'standard';
   const resolvedTheme: 'dark' | 'light' =
     themePref === 'system' ? (systemPrefersDark ? 'dark' : 'light') : themePref;
 
   React.useEffect(() => {
     document.documentElement.setAttribute('data-theme', resolvedTheme);
   }, [resolvedTheme]);
+
+  React.useEffect(() => {
+    document.documentElement.setAttribute('data-density', uiDensity);
+  }, [uiDensity]);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const ua = navigator.userAgent || '';
+    setIsIosDevice(/iPad|iPhone|iPod/i.test(ua));
+
+    const standaloneQuery = window.matchMedia?.('(display-mode: standalone)');
+    const checkInstalled = () => {
+      const iosStandalone = Boolean(
+        (navigator as unknown as { standalone?: boolean }).standalone
+      );
+      setIsPwaInstalled(Boolean(standaloneQuery?.matches || iosStandalone));
+    };
+    checkInstalled();
+
+    const onBeforeInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setDeferredInstallPrompt(event as BeforeInstallPromptEvent);
+    };
+
+    const onAppInstalled = () => {
+      setIsPwaInstalled(true);
+      setDeferredInstallPrompt(null);
+      showToast('Finora berhasil dipasang di perangkat Anda!');
+    };
+
+    standaloneQuery?.addEventListener?.('change', checkInstalled);
+    window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+    window.addEventListener('appinstalled', onAppInstalled);
+
+    return () => {
+      standaloneQuery?.removeEventListener?.('change', checkInstalled);
+      window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, [showToast]);
+
+  const promptInstallPwa = React.useCallback(async (): Promise<
+    'accepted' | 'dismissed' | 'unavailable'
+  > => {
+    if (!deferredInstallPrompt) return 'unavailable';
+    try {
+      await deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice.outcome === 'accepted') {
+        setDeferredInstallPrompt(null);
+      }
+      return choice.outcome;
+    } catch {
+      return 'unavailable';
+    }
+  }, [deferredInstallPrompt]);
 
   const togglePrivacyMask = React.useCallback(async () => {
     const next = !(settings?.showBalancesMasked ?? false);
@@ -198,18 +271,28 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const setUiDensity = React.useCallback(async (density: UiDensity) => {
+    await updateSettings({ uiDensity: density });
+  }, []);
+
   const value = React.useMemo<AppContextValue>(
     () => ({
       settings,
       resolvedTheme,
+      uiDensity,
       isMasked: settings?.showBalancesMasked ?? false,
       useCalculatorKeypad: settings?.useCalculatorKeypad ?? true,
       isPinLockEnabled,
       isLocked,
+      canInstallPwa: Boolean(deferredInstallPrompt) && !isPwaInstalled,
+      isPwaInstalled,
+      isIosDevice,
+      promptInstallPwa,
       lockAppNow,
       unlockApp,
       togglePrivacyMask,
       setThemePreference,
+      setUiDensity,
       showToast,
       bootstrapReady,
       recurringGeneratedCount,
@@ -218,12 +301,18 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     [
       settings,
       resolvedTheme,
+      uiDensity,
       isPinLockEnabled,
       isLocked,
+      deferredInstallPrompt,
+      isPwaInstalled,
+      isIosDevice,
+      promptInstallPwa,
       lockAppNow,
       unlockApp,
       togglePrivacyMask,
       setThemePreference,
+      setUiDensity,
       showToast,
       bootstrapReady,
       recurringGeneratedCount,

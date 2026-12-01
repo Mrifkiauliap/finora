@@ -29,7 +29,7 @@ export function ChartContainerCard({
         <div>
           <CardTitle>{title}</CardTitle>
           {subtitle ? (
-            <p className="text-xs text-[var(--text-secondary)] mt-0.5">{subtitle}</p>
+            <p className="ui-desc text-xs text-[var(--text-secondary)] mt-0.5">{subtitle}</p>
           ) : null}
         </div>
         {actions}

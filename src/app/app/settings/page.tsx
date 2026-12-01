@@ -5,21 +5,26 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   Calculator,
+  CheckCircle2,
   ChevronRight,
   DatabaseBackup,
+  Download,
   HardDrive,
   History,
   Lock,
   Monitor,
   Moon,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   Sun,
   Tags,
   Trash2,
   Wallet,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import { useAppContext } from '@/components/providers/AppProviders';
@@ -32,7 +37,7 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input, NativeSelect } from '@/components/ui/Input';
 import { Switch } from '@/components/ui/Switch';
 import { CURRENT_DB_SCHEMA_VERSION } from '@/db/database';
-import type { ThemePreference } from '@/db/types';
+import type { ThemePreference, UiDensity } from '@/db/types';
 import { APP_VERSION } from '@/domain/changelog';
 import { cn } from '@/lib/cn';
 import {
@@ -41,6 +46,11 @@ import {
   type StorageHealthInfo,
 } from '@/services/bootstrapService';
 import { loadDemoData } from '@/services/demoDataService';
+import {
+  repairDataIntegrity,
+  runDataIntegrityCheck,
+  type IntegrityReport,
+} from '@/services/integrityService';
 import { factoryResetDatabase, updateSettings } from '@/services/settingsService';
 
 type SettingsTab = 'general' | 'security' | 'finance' | 'data';
@@ -82,7 +92,13 @@ export default function SettingsPage() {
     settings,
     bootstrapReady,
     isPinLockEnabled,
+    uiDensity,
+    canInstallPwa,
+    isPwaInstalled,
+    isIosDevice,
+    promptInstallPwa,
     setThemePreference,
+    setUiDensity,
     showToast,
   } = useAppContext();
 
@@ -94,6 +110,9 @@ export default function SettingsPage() {
   const [reseedDefault, setReseedDefault] = React.useState(true);
   const [resetting, setResetting] = React.useState(false);
   const [thresholdDraft, setThresholdDraft] = React.useState<number>(80);
+  const [integrityReport, setIntegrityReport] = React.useState<IntegrityReport | null>(null);
+  const [checkingIntegrity, setCheckingIntegrity] = React.useState(false);
+  const [repairingIntegrity, setRepairingIntegrity] = React.useState(false);
 
   React.useEffect(() => {
     const tabParam = new URLSearchParams(window.location.search).get('tab');
@@ -179,6 +198,41 @@ export default function SettingsPage() {
     showToast('Seluruh data lokal berhasil dihapus.');
   };
 
+  const handleRunIntegrityCheck = async () => {
+    setCheckingIntegrity(true);
+    const res = await runDataIntegrityCheck();
+    setCheckingIntegrity(false);
+    if (!res.ok) {
+      showToast(res.error.message, 'error');
+      return;
+    }
+    setIntegrityReport(res.data);
+    if (res.data.issues.length === 0) {
+      showToast(`Integritas data sehat (${res.data.totalRecords} data diperiksa).`);
+    } else {
+      showToast(
+        `Ditemukan ${res.data.issues.length} masalah konsistensi data.`,
+        'info'
+      );
+    }
+  };
+
+  const handleRepairIntegrity = async () => {
+    setRepairingIntegrity(true);
+    const repairRes = await repairDataIntegrity();
+    if (!repairRes.ok) {
+      setRepairingIntegrity(false);
+      showToast(repairRes.error.message, 'error');
+      return;
+    }
+    const recheck = await runDataIntegrityCheck();
+    setRepairingIntegrity(false);
+    if (recheck.ok) {
+      setIntegrityReport(recheck.data);
+    }
+    showToast(`${repairRes.data.repairedCount} inkonsistensi data berhasil diperbaiki otomatis.`);
+  };
+
   if (!bootstrapReady || !settings) {
     return (
       <div className="max-w-5xl mx-auto space-y-4 animate-pulse">
@@ -214,6 +268,14 @@ export default function SettingsPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <Badge tone="neutral">
+            Tampilan:{' '}
+            {uiDensity === 'minimal'
+              ? 'Minimalis'
+              : uiDensity === 'detailed'
+              ? 'Lengkap'
+              : 'Standar'}
+          </Badge>
           <Badge tone={isPinLockEnabled ? 'success' : 'neutral'}>
             PIN: {isPinLockEnabled ? 'Aktif' : 'Nonaktif'}
           </Badge>
@@ -367,6 +429,75 @@ export default function SettingsPage() {
                         {label}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                {/* UI Density Selector */}
+                <div className="py-5 space-y-3">
+                  <div>
+                    <p className="text-sm font-medium text-[var(--text-primary)]">
+                      Gaya Tampilan (Kepadatan UI)
+                    </p>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                      Sesuaikan seberapa ringkas atau lengkap teks penjelasan ditampilkan di kartu dan grafik.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {(
+                      [
+                        {
+                          value: 'minimal',
+                          label: 'Minimalis',
+                          desc: 'Hanya angka & aksi inti, kartu lebih rapat, tanpa deskripsi.',
+                        },
+                        {
+                          value: 'standard',
+                          label: 'Standar',
+                          desc: 'Ringkas & seimbang untuk penggunaan harian tanpa teks penuh.',
+                        },
+                        {
+                          value: 'detailed',
+                          label: 'Lengkap',
+                          desc: 'Tampilkan seluruh penjelasan metrik, sub-keterangan, dan formula.',
+                        },
+                      ] as const
+                    ).map((opt) => {
+                      const active = uiDensity === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            void setUiDensity(opt.value as UiDensity);
+                            showToast(`Gaya tampilan diubah ke mode ${opt.label}.`);
+                          }}
+                          className={cn(
+                            'rounded-xl border p-3 text-left transition-colors cursor-pointer',
+                            active
+                              ? 'border-[var(--accent-primary)] bg-emerald-500/10'
+                              : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] hover:border-[var(--border-control)]'
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={cn(
+                                'text-xs font-bold',
+                                active ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
+                              )}
+                            >
+                              {opt.label}
+                            </span>
+                            {opt.value === 'standard' ? (
+                              <Badge tone={active ? 'accent' : 'neutral'}>Default</Badge>
+                            ) : null}
+                          </div>
+                          <p className="text-[11px] text-[var(--text-secondary)] mt-1 leading-relaxed">
+                            {opt.desc}
+                          </p>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -605,6 +736,154 @@ export default function SettingsPage() {
                   </div>
                 </div>
               </Card>
+
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert className="w-5 h-5 text-[var(--accent-primary)]" aria-hidden="true" />
+                    <div>
+                      <CardTitle>Pemeriksaan Integritas Data</CardTitle>
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                        Validasi referensi akun/kategori, saldo target vs kontribusi, dan status cicilan utang secara lokal.
+                      </p>
+                    </div>
+                  </div>
+                  {integrityReport ? (
+                    <Badge tone={integrityReport.issues.length === 0 ? 'success' : 'warning'}>
+                      {integrityReport.issues.length === 0
+                        ? 'Data Sehat'
+                        : `${integrityReport.issues.length} Temuan`}
+                    </Badge>
+                  ) : null}
+                </CardHeader>
+
+                <div className="space-y-4 text-sm">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Button
+                      variant="secondary"
+                      disabled={checkingIntegrity || repairingIntegrity}
+                      onClick={() => void handleRunIntegrityCheck()}
+                    >
+                      <ShieldCheck className="w-4 h-4" />
+                      {checkingIntegrity ? 'Memeriksa...' : 'Periksa Integritas Data'}
+                    </Button>
+                    {integrityReport && integrityReport.fixableCount > 0 ? (
+                      <Button
+                        disabled={repairingIntegrity || checkingIntegrity}
+                        onClick={() => void handleRepairIntegrity()}
+                      >
+                        <Wrench className="w-4 h-4" />
+                        {repairingIntegrity
+                          ? 'Memperbaiki...'
+                          : `Perbaiki Otomatis (${integrityReport.fixableCount})`}
+                      </Button>
+                    ) : null}
+                  </div>
+
+                  {integrityReport ? (
+                    integrityReport.issues.length === 0 ? (
+                      <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 flex items-center gap-2.5 text-xs text-[var(--status-success)]">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>
+                          Seluruh {integrityReport.totalRecords} baris data di FinoraDB konsisten tanpa referensi yatim.
+                        </span>
+                      </div>
+                    ) : (
+                      <ul className="space-y-2">
+                        {integrityReport.issues.slice(0, 8).map((issue) => (
+                          <li
+                            key={issue.id}
+                            className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-3 text-xs space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-[var(--text-primary)]">
+                                {issue.title}
+                              </span>
+                              <Badge tone={issue.severity === 'error' ? 'danger' : 'warning'}>
+                                {issue.autoFixable ? 'Bisa Diperbaiki' : 'Manual'}
+                              </Badge>
+                            </div>
+                            <p className="text-[var(--text-secondary)]">{issue.detail}</p>
+                          </li>
+                        ))}
+                        {integrityReport.issues.length > 8 ? (
+                          <li className="text-xs text-[var(--text-secondary)]">
+                            Dan {integrityReport.issues.length - 8} temuan lainnya...
+                          </li>
+                        ) : null}
+                      </ul>
+                    )
+                  ) : null}
+                </div>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                    <div className="flex items-center gap-2">
+                      <Smartphone className="w-5 h-5 text-[var(--accent-primary)]" aria-hidden="true" />
+                      <div>
+                        <CardTitle>Instal Aplikasi (PWA)</CardTitle>
+                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                          Pasang Finora di layar utama HP atau desktop untuk akses cepat dan mode offline penuh.
+                        </p>
+                      </div>
+                    </div>
+                    <Badge
+                      tone={isPwaInstalled ? 'success' : canInstallPwa ? 'accent' : 'neutral'}
+                    >
+                      {isPwaInstalled
+                        ? 'Terpasang'
+                        : canInstallPwa
+                        ? 'Siap Dipasang'
+                        : 'Browser'}
+                    </Badge>
+                  </CardHeader>
+
+                  {isPwaInstalled ? (
+                    <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 flex items-center gap-2.5 text-xs text-[var(--status-success)]">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>
+                        Finora sedang berjalan dalam mode aplikasi mandiri (PWA) dengan dukungan cache offline aktif.
+                      </span>
+                    </div>
+                  ) : canInstallPwa ? (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        Browser Anda mendukung pemasangan langsung tanpa melalui App Store.
+                      </p>
+                      <Button
+                        className="w-full sm:w-auto shrink-0"
+                        onClick={() => {
+                          void promptInstallPwa().then((outcome) => {
+                            if (outcome === 'dismissed') {
+                              showToast('Pemasangan dibatalkan. Anda dapat memasangnya lagi kapan saja.', 'info');
+                            }
+                          });
+                        }}
+                      >
+                        <Download className="w-4 h-4" />
+                        Instal Aplikasi Finora
+                      </Button>
+                    </div>
+                  ) : isIosDevice ? (
+                    <div className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-3.5 text-xs text-[var(--text-secondary)] space-y-1">
+                      <p className="font-semibold text-[var(--text-primary)]">
+                        Cara Pasang di iPhone / iPad (Safari):
+                      </p>
+                      <p>
+                        1. Ketuk ikon <strong>Bagikan (Share)</strong> di bilah bawah Safari.
+                      </p>
+                      <p>
+                        2. Pilih <strong>Tambahkan ke Layar Utama (Add to Home Screen)</strong> lalu ketuk Tambah.
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      Jika tombol instal belum muncul, buka menu browser (⋮) lalu pilih{' '}
+                      <strong className="text-[var(--text-primary)]">Instal Finora / Tambahkan ke Layar Utama</strong>, atau klik ikon instal di ujung bilah alamat.
+                    </p>
+                  )}
+                </Card>
 
               <Card className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3">

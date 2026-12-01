@@ -8,6 +8,8 @@ import {
   CheckCircle2,
   Download,
   FileJson,
+  KeyRound,
+  Lock,
   RefreshCw,
   ShieldCheck,
   Upload,
@@ -17,11 +19,19 @@ import { TypedConfirmDialog } from '@/components/shared/TypedConfirmDialog';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Input } from '@/components/ui/Input';
+import { Switch } from '@/components/ui/Switch';
 import { db } from '@/db/database';
+import {
+  decryptBackupText,
+  encryptBackupText,
+  isEncryptedBackupEnvelope,
+} from '@/lib/backupCrypto';
 import { triggerBlobDownload } from '@/lib/download';
 import {
   applyRestore,
   exportBackupJson,
+  inspectBackupContent,
   inspectBackupFile,
   type BackupPreview,
 } from '@/services/backupService';
@@ -30,9 +40,18 @@ export default function BackupRestorePage() {
   const { bootstrapReady, settings, showToast } = useAppContext();
 
   const [exporting, setExporting] = React.useState(false);
+  const [encryptExport, setEncryptExport] = React.useState(false);
+  const [exportPassword, setExportPassword] = React.useState('');
+  const [exportPasswordConfirm, setExportPasswordConfirm] = React.useState('');
   const [inspecting, setInspecting] = React.useState(false);
   const [inspectError, setInspectError] = React.useState<string | null>(null);
   const [preview, setPreview] = React.useState<BackupPreview | null>(null);
+  const [pendingEncrypted, setPendingEncrypted] = React.useState<{
+    fileName: string;
+    rawText: string;
+  } | null>(null);
+  const [unlockPassword, setUnlockPassword] = React.useState('');
+  const [unlocking, setUnlocking] = React.useState(false);
 
   const [restoreMode, setRestoreMode] = React.useState<'merge' | 'replace'>('merge');
   const [conflictStrategy, setConflictStrategy] = React.useState<
@@ -57,15 +76,49 @@ export default function BackupRestorePage() {
   }, []);
 
   const handleExport = async () => {
+    if (encryptExport) {
+      if (exportPassword.trim().length < 6) {
+        showToast('Kata sandi enkripsi minimal 6 karakter.', 'error');
+        return;
+      }
+      if (exportPassword !== exportPasswordConfirm) {
+        showToast('Konfirmasi kata sandi tidak cocok.', 'error');
+        return;
+      }
+    }
+
     setExporting(true);
     const res = await exportBackupJson();
-    setExporting(false);
 
     if (!res.ok) {
+      setExporting(false);
       showToast(res.error.message, 'error');
       return;
     }
 
+    if (encryptExport) {
+      try {
+        const encryptedText = await encryptBackupText(res.data.jsonText, exportPassword);
+        const encryptedBlob = new Blob([encryptedText], {
+          type: 'application/json;charset=utf-8',
+        });
+        const encryptedFilename = res.data.filename.replace(/\.json$/i, '.enc.json');
+        triggerBlobDownload(encryptedBlob, encryptedFilename);
+        setExportPassword('');
+        setExportPasswordConfirm('');
+        showToast('Cadangan terenkripsi AES-256-GCM berhasil diunduh.');
+      } catch (error) {
+        showToast(
+          error instanceof Error ? error.message : 'Gagal mengenkripsi file cadangan.',
+          'error'
+        );
+      } finally {
+        setExporting(false);
+      }
+      return;
+    }
+
+    setExporting(false);
     triggerBlobDownload(res.data.blob, res.data.filename);
     showToast('Cadangan JSON berhasil diunduh.');
   };
@@ -75,6 +128,19 @@ export default function BackupRestorePage() {
     setInspecting(true);
     setInspectError(null);
     setPreview(null);
+    setPendingEncrypted(null);
+    setUnlockPassword('');
+
+    try {
+      const rawText = await file.text();
+      if (isEncryptedBackupEnvelope(rawText)) {
+        setPendingEncrypted({ fileName: file.name, rawText });
+        setInspecting(false);
+        return;
+      }
+    } catch {
+      // Fallback to inspectBackupFile error handling below
+    }
 
     const res = await inspectBackupFile(file);
     setInspecting(false);
@@ -85,6 +151,36 @@ export default function BackupRestorePage() {
     }
 
     setPreview(res.data);
+  };
+
+  const handleUnlockEncrypted = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingEncrypted) return;
+    setUnlocking(true);
+    setInspectError(null);
+
+    try {
+      const plainJson = await decryptBackupText(pendingEncrypted.rawText, unlockPassword);
+      const safeName = pendingEncrypted.fileName.toLowerCase().endsWith('.json')
+        ? pendingEncrypted.fileName
+        : `${pendingEncrypted.fileName}.json`;
+      const byteSize = new TextEncoder().encode(plainJson).length;
+      const res = await inspectBackupContent(plainJson, { name: safeName, size: byteSize });
+      if (!res.ok) {
+        setInspectError(res.error.message);
+      } else {
+        setPreview(res.data);
+        setPendingEncrypted(null);
+        setUnlockPassword('');
+        showToast('Cadangan terenkripsi berhasil dibuka dan diverifikasi.');
+      }
+    } catch (error) {
+      setInspectError(
+        error instanceof Error ? error.message : 'Kata sandi salah atau file rusak.'
+      );
+    } finally {
+      setUnlocking(false);
+    }
   };
 
   const executeMerge = async () => {
@@ -173,6 +269,71 @@ export default function BackupRestorePage() {
             </div>
           </div>
 
+          {/* Optional AES-256-GCM Encryption */}
+          <div className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <Lock className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-medium text-[var(--text-primary)]">
+                    Enkripsi dengan Kata Sandi (AES-256-GCM)
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Kunci berkas `.enc.json` secara lokal sebelum diunduh agar isi transaksi tidak dapat dibaca tanpa kata sandi.
+                  </p>
+                </div>
+              </div>
+              <Switch
+                aria-label="Enkripsi cadangan dengan kata sandi"
+                checked={encryptExport}
+                onCheckedChange={(checked) => {
+                  setEncryptExport(checked);
+                  if (!checked) {
+                    setExportPassword('');
+                    setExportPasswordConfirm('');
+                  }
+                }}
+              />
+            </div>
+
+            {encryptExport ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--border-subtle)]">
+                <div>
+                  <label
+                    htmlFor="backup-enc-pass"
+                    className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
+                  >
+                    Kata Sandi Cadangan (min 6 karakter)
+                  </label>
+                  <Input
+                    id="backup-enc-pass"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="Masukkan kata sandi kuat"
+                    value={exportPassword}
+                    onChange={(e) => setExportPassword(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="backup-enc-confirm"
+                    className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
+                  >
+                    Konfirmasi Kata Sandi
+                  </label>
+                  <Input
+                    id="backup-enc-confirm"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="Ulangi kata sandi"
+                    value={exportPasswordConfirm}
+                    onChange={(e) => setExportPasswordConfirm(e.target.value)}
+                  />
+                </div>
+              </div>
+            ) : null}
+          </div>
+
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-xs text-[var(--text-secondary)]">
               Backup terakhir:{' '}
@@ -183,8 +344,12 @@ export default function BackupRestorePage() {
               </strong>
             </p>
             <Button disabled={exporting} onClick={() => void handleExport()}>
-              <Download className="w-4 h-4" />
-              {exporting ? 'Menyiapkan...' : 'Unduh Backup JSON'}
+              {encryptExport ? <Lock className="w-4 h-4" /> : <Download className="w-4 h-4" />}
+              {exporting
+                ? 'Menyiapkan...'
+                : encryptExport
+                ? 'Unduh Backup Terenkripsi'
+                : 'Unduh Backup JSON'}
             </Button>
           </div>
         </div>
@@ -238,6 +403,54 @@ export default function BackupRestorePage() {
               {inspecting ? 'Memvalidasi Berkas...' : 'Pilih Berkas JSON'}
             </Button>
           </div>
+
+          {pendingEncrypted ? (
+            <form
+              onSubmit={(e) => void handleUnlockEncrypted(e)}
+              className="rounded-2xl bg-[var(--bg-canvas)] border border-emerald-500/40 p-5 space-y-3"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                  <KeyRound className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">
+                    File Cadangan Terenkripsi Terdeteksi
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                    Masukkan kata sandi untuk mendekripsi <strong className="text-[var(--text-primary)]">{pendingEncrypted.fileName}</strong> secara lokal sebelum pratinjau.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <Input
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="Kata sandi cadangan..."
+                  value={unlockPassword}
+                  onChange={(e) => setUnlockPassword(e.target.value)}
+                  className="flex-1"
+                />
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setPendingEncrypted(null);
+                      setUnlockPassword('');
+                      setInspectError(null);
+                    }}
+                  >
+                    Batal
+                  </Button>
+                  <Button type="submit" disabled={unlocking || !unlockPassword}>
+                    <KeyRound className="w-4 h-4" />
+                    {unlocking ? 'Membuka...' : 'Buka & Periksa'}
+                  </Button>
+                </div>
+              </div>
+            </form>
+          ) : null}
 
           {inspectError ? (
             <div
@@ -419,7 +632,7 @@ export default function BackupRestorePage() {
           <ShieldCheck className="w-5 h-5 text-[var(--accent-primary)] shrink-0 mt-0.5" aria-hidden="true" />
           <p className="text-xs text-[var(--text-secondary)]">
             <strong className="text-[var(--text-primary)]">Catatan Keamanan Berkas:</strong>{' '}
-            Checksum SHA-256 memverifikasi keutuhan berkas dari kerusakan, bukan mengenkripsi isi file. Simpan berkas backup `.json` di folder pribadi yang aman, atau gunakan{' '}
+            Checksum SHA-256 memverifikasi keutuhan berkas dari kerusakan. Aktifkan enkripsi kata sandi <strong className="text-[var(--text-primary)]">AES-256-GCM</strong> jika ingin menyimpannya di cloud drive pribadi, atau gunakan{' '}
             <strong className="text-[var(--text-primary)]">Sync P2P</strong> untuk transfer langsung HP ↔ Laptop tanpa file.
           </p>
         </div>

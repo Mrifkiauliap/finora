@@ -105,6 +105,20 @@ body {
   outline-offset: 2px;
 }
 
+/* Preferensi kepadatan antarmuka (minimal | standard | detailed) */
+[data-density="minimal"] .ui-desc,
+[data-density="standard"] .ui-desc {
+  display: none;
+}
+
+[data-density="minimal"] .ui-sub {
+  display: none;
+}
+
+[data-density="minimal"] .finora-card {
+  padding: 0.875rem 1rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -9,6 +9,7 @@ import {
   BarChart3,
   CalendarDays,
   ChevronRight,
+  ClipboardCheck,
   DatabaseBackup,
   FileSpreadsheet,
   Globe,
@@ -69,6 +70,13 @@ const DRAWER_SECTIONS: Array<{ title: string; items: DrawerMenuItem[] }> = [
         description: 'Ringkasan periode, cetak PDF A4 & ekspor CSV',
         icon: FileSpreadsheet,
         iconToneClass: 'bg-violet-500/15 text-[var(--chart-5)]',
+      },
+      {
+        href: '/app/review',
+        label: 'Tinjauan Bulanan',
+        description: 'Ringkasan eksekutif bulanan, MoM & skor kesehatan siap cetak',
+        icon: ClipboardCheck,
+        iconToneClass: 'bg-emerald-500/15 text-[var(--accent-primary)]',
       },
     ],
   },
@@ -184,21 +192,8 @@ export function MobileBottomNav() {
   const isMoreActive =
     menuOpen || DRAWER_ROUTES.some((route) => isActive(route));
 
-  const showQuickFab =
-    pathname !== '/app/transactions/new' && !pathname.endsWith('/edit');
-
   return (
     <>
-      {showQuickFab ? (
-        <Link
-          href="/app/transactions/new"
-          aria-label="Catat transaksi baru"
-          className="no-print lg:hidden fixed right-4 bottom-20 z-30 h-13 w-13 rounded-2xl bg-[var(--accent-primary)] text-[var(--accent-foreground)] shadow-[var(--overlay-shadow)] flex items-center justify-center active:scale-95 transition-transform"
-        >
-          <Plus className="w-6 h-6" aria-hidden="true" />
-        </Link>
-      ) : null}
-
       <nav
         aria-label="Navigasi Mobile"
         className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--bg-surface)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] pb-[env(safe-area-inset-bottom)]"

@@ -10,6 +10,7 @@ export function buildDefaultAppSettings(nowIso: string): AppSettingsRecord {
   return {
     id: 'default',
     theme: 'light',
+    uiDensity: 'standard',
     currency: 'IDR',
     locale: 'id-ID',
     firstDayOfWeek: 1,

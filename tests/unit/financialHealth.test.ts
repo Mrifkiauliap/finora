@@ -100,6 +100,42 @@ describe('financialHealth domain helpers', () => {
     expect(strongRes.overallScore).not.toBeNull();
     expect(strongRes.overallScore!).toBeGreaterThanOrEqual(90);
     expect(strongRes.grade).toBe('Sangat Baik');
-    expect(strongRes.pillars).toHaveLength(3);
+    expect(strongRes.pillars).toHaveLength(5);
+  });
+
+  it('scores Emergency Runway (3-6 months) and Debt Burden + overdue penalty transparently', () => {
+    const res = calculateFinancialHealthScore({
+      monthlyIncome: 10_000_000,
+      monthlyExpense: 7_000_000,
+      avgMonthlyExpense: 5_000_000,
+      netBalance: 25_000_000, // 5 months emergency runway
+      savingsRatePct: 30,
+      budgets: [],
+      activeGoals: [],
+      totalTransactionCount: 15,
+      today: '2026-12-02',
+      openDebts: [
+        {
+          id: 'd-1',
+          personName: 'Kartu Kredit',
+          direction: 'payable',
+          totalAmount: 30_000_000, // 50% of max(25M, 60M) = 60M -> >35%
+          paidAmount: 0,
+          dueDate: '2026-12-01', // overdue
+          status: 'open',
+          note: '',
+          createdAt: '2026-11-01T00:00:00Z',
+          updatedAt: '2026-11-01T00:00:00Z',
+        },
+      ],
+    });
+
+    expect(res.pillars).toHaveLength(5);
+    const emergencyPillar = res.pillars.find((p) => p.key === 'emergency');
+    const debtPillar = res.pillars.find((p) => p.key === 'debt');
+    expect(emergencyPillar?.score).toBeGreaterThanOrEqual(80);
+    expect(emergencyPillar?.score).toBeLessThan(100);
+    expect(debtPillar?.score).toBeLessThan(65);
+    expect(debtPillar?.detail).toContain('jatuh tempo');
   });
 });

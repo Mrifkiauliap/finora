@@ -156,13 +156,14 @@ export default function SyncPage() {
     setSenderState('waiting_peer');
   };
 
-  const handleConnectAndSend = async () => {
+  const handleConnectAndSend = async (explicitAnswer?: string) => {
     const session = senderSessionRef.current;
-    if (!session) return;
+    const answerToUse = (explicitAnswer ?? answerInput).trim();
+    if (!session || !answerToUse) return;
     setSenderError(null);
     setSenderBusy(true);
 
-    const connRes = await session.acceptAnswerAndWaitOpen(answerInput);
+    const connRes = await session.acceptAnswerAndWaitOpen(answerToUse);
     if (!connRes.ok) {
       setSenderBusy(false);
       setSenderError(connRes.error);
@@ -294,39 +295,39 @@ export default function SyncPage() {
             </h2>
             <Badge tone="accent">0 Cloud • E2E Encrypted</Badge>
           </div>
-          <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+          <p className="ui-desc text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
             Kirim data keuangan langsung dari browser HP ke browser laptop (atau sebaliknya) tanpa file download dan tanpa server cloud. Pastikan kedua perangkat sedang membuka halaman Sync ini.
           </p>
         </div>
       </Card>
 
       {/* Mode Switcher */}
-      <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+      <div className="grid grid-cols-2 gap-1.5 sm:gap-2 p-1 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
         <button
           type="button"
           onClick={() => setMode('send')}
           className={cn(
-            'h-11 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer',
+            'h-11 px-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-colors cursor-pointer',
             mode === 'send'
               ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)]'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           )}
         >
-          <Send className="w-4 h-4" />
-          Kirim Data (Sumber)
+          <Send className="w-4 h-4 shrink-0" />
+          <span>Kirim Data</span>
         </button>
         <button
           type="button"
           onClick={() => setMode('receive')}
           className={cn(
-            'h-11 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer',
+            'h-11 px-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-colors cursor-pointer',
             mode === 'receive'
               ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)]'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           )}
         >
-          <Download className="w-4 h-4" />
-          Terima Data (Tujuan)
+          <Download className="w-4 h-4 shrink-0" />
+          <span>Terima Data</span>
         </button>
       </div>
 
@@ -335,8 +336,8 @@ export default function SyncPage() {
         <Card className="space-y-5">
           <CardHeader>
             <div>
-              <CardTitle>Mode Pengirim (Misal: dari HP)</CardTitle>
-              <p className="text-xs text-[var(--text-secondary)] mt-1">
+              <CardTitle>Mode Pengirim</CardTitle>
+              <p className="ui-desc text-xs text-[var(--text-secondary)] mt-1">
                 Buat QR Offer di sini, pindai dari perangkat penerima, lalu masukkan balasan Answer untuk mengirim data.
               </p>
             </div>
@@ -367,7 +368,11 @@ export default function SyncPage() {
                   Klik tombol di bawah untuk membuat kode pairing sementara.
                 </p>
               </div>
-              <Button disabled={senderBusy} onClick={() => void handleStartSender()}>
+              <Button
+                disabled={senderBusy}
+                onClick={() => void handleStartSender()}
+                className="w-full sm:w-auto"
+              >
                 <QrCode className="w-4 h-4" />
                 {senderBusy ? 'Menyiapkan Koneksi...' : 'Buat Sesi & QR Pengirim'}
               </Button>
@@ -376,20 +381,26 @@ export default function SyncPage() {
             <div className="space-y-5">
               {/* Step 1: Show Offer QR & Code */}
               <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-4 sm:p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)]">
-                    Langkah 1 — Pindai atau Salin ke Perangkat Tujuan
+                    Langkah 1 — Pindai atau Salin ke Tujuan
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
                     <Button
                       size="sm"
                       variant="secondary"
+                      className="w-full sm:w-auto"
                       onClick={() => void handleCopy(offerCode, 'Kode Offer')}
                     >
                       <Copy className="w-3.5 h-3.5" />
                       Salin Kode
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={resetSender}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="w-full sm:w-auto"
+                      onClick={resetSender}
+                    >
                       <RefreshCw className="w-3.5 h-3.5" />
                       Ulang
                     </Button>
@@ -416,14 +427,15 @@ export default function SyncPage() {
 
               {/* Step 2: Accept Answer */}
               <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-4 sm:p-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)]">
-                    Langkah 2 — Masukkan Kode Balasan (Answer)
+                    Langkah 2 — Pindai / Tempel Balasan
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
                     <Button
                       size="sm"
                       variant="secondary"
+                      className="w-full sm:w-auto"
                       onClick={() => setScannerTarget('answer')}
                     >
                       <QrCode className="w-3.5 h-3.5" />
@@ -432,6 +444,7 @@ export default function SyncPage() {
                     <Button
                       size="sm"
                       variant="ghost"
+                      className="w-full sm:w-auto"
                       onClick={() => void handlePasteTo(setAnswerInput)}
                     >
                       <ClipboardPaste className="w-3.5 h-3.5" />
@@ -476,6 +489,7 @@ export default function SyncPage() {
 
                 <div className="flex justify-end">
                   <Button
+                    className="w-full sm:w-auto"
                     disabled={
                       senderBusy ||
                       !answerInput.trim() ||
@@ -500,9 +514,9 @@ export default function SyncPage() {
         <Card className="space-y-5">
           <CardHeader>
             <div>
-              <CardTitle>Mode Penerima (Misal: di Laptop)</CardTitle>
-              <p className="text-xs text-[var(--text-secondary)] mt-1">
-                Masukkan Kode Offer dari HP untuk membuat QR Balasan, lalu tunggu data masuk otomatis.
+              <CardTitle>Mode Penerima</CardTitle>
+              <p className="ui-desc text-xs text-[var(--text-secondary)] mt-1">
+                Masukkan Kode Offer dari pengirim untuk membuat QR Balasan, lalu tunggu data masuk otomatis.
               </p>
             </div>
             {answerCode ? (
@@ -523,14 +537,15 @@ export default function SyncPage() {
 
           {!answerCode ? (
             <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-4 sm:p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)]">
-                  Langkah 1 — Masukkan Kode Offer dari Perangkat Pengirim
+                  Langkah 1 — Pindai / Tempel Kode Offer
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
                   <Button
                     size="sm"
                     variant="secondary"
+                    className="w-full sm:w-auto"
                     onClick={() => setScannerTarget('offer')}
                   >
                     <QrCode className="w-3.5 h-3.5" />
@@ -539,6 +554,7 @@ export default function SyncPage() {
                   <Button
                     size="sm"
                     variant="ghost"
+                    className="w-full sm:w-auto"
                     onClick={() => void handlePasteTo(setOfferInput)}
                   >
                     <ClipboardPaste className="w-3.5 h-3.5" />
@@ -558,6 +574,7 @@ export default function SyncPage() {
 
               <div className="flex justify-end">
                 <Button
+                  className="w-full sm:w-auto"
                   disabled={receiverBusy || !offerInput.trim()}
                   onClick={() => void handleStartReceiver()}
                 >
@@ -568,20 +585,26 @@ export default function SyncPage() {
             </div>
           ) : !receivedPreview ? (
             <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-4 sm:p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)]">
-                  Langkah 2 — Pindai QR Balasan Ini dari Perangkat Pengirim
+                  Langkah 2 — Tunjukkan QR Balasan ke Pengirim
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
                   <Button
                     size="sm"
                     variant="secondary"
+                    className="w-full sm:w-auto"
                     onClick={() => void handleCopy(answerCode, 'Kode Balasan')}
                   >
                     <Copy className="w-3.5 h-3.5" />
                     Salin Kode
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={resetReceiver}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="w-full sm:w-auto"
+                    onClick={resetReceiver}
+                  >
                     <RefreshCw className="w-3.5 h-3.5" />
                     Ulang
                   </Button>
@@ -742,17 +765,22 @@ export default function SyncPage() {
                   </div>
                 ) : null}
 
-                <div className="flex justify-end gap-2 pt-2">
-                  <Button variant="outline" onClick={resetReceiver}>
+                <div className="grid grid-cols-1 sm:flex sm:justify-end gap-2 pt-2">
+                  <Button variant="outline" className="w-full sm:w-auto" onClick={resetReceiver}>
                     Batalkan
                   </Button>
                   {restoreMode === 'merge' ? (
-                    <Button disabled={restoring} onClick={() => void executeMerge()}>
+                    <Button
+                      className="w-full sm:w-auto"
+                      disabled={restoring}
+                      onClick={() => void executeMerge()}
+                    >
                       {restoring ? 'Menyinkronkan...' : 'Terapkan Sinkronisasi (Merge)'}
                     </Button>
                   ) : (
                     <Button
                       variant="destructive"
+                      className="w-full sm:w-auto"
                       disabled={restoring}
                       onClick={() => setReplaceDialogOpen(true)}
                     >
@@ -790,7 +818,8 @@ export default function SyncPage() {
           const cleaned = rawValue.trim();
           if (scannerTarget === 'answer') {
             setAnswerInput(cleaned);
-            showToast('QR Balasan terbaca! Klik Hubungkan & Kirim Data.');
+            showToast('QR Balasan terbaca! Menghubungkan & mengirim data...');
+            void handleConnectAndSend(cleaned);
           } else if (scannerTarget === 'offer') {
             setOfferInput(cleaned);
             void handleStartReceiver(cleaned);
