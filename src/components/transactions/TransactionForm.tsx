@@ -17,7 +17,10 @@ import {
 import { getLocalToday } from '@/domain/dates';
 import { calculateAccountBalances } from '@/domain/financeCalculators';
 import { formatIdr } from '@/domain/money';
-import { createTransaction, updateTransaction } from '@/services/transactionService';
+import {
+  createExpenseWithOptionalAdminFee,
+  updateTransaction,
+} from '@/services/transactionService';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { CategoryIcon } from '@/components/shared/CategoryIcon';
 import { CurrencyInput } from '@/components/shared/CurrencyInput';
@@ -61,6 +64,7 @@ export function TransactionForm({
   );
   const [paymentManuallySet, setPaymentManuallySet] = React.useState(mode === 'edit');
   const appliedDefaultAccountRef = React.useRef(false);
+  const [adminFee, setAdminFee] = React.useState<number | null>(null);
   const [note, setNote] = React.useState<string>(initialTransaction?.note ?? '');
   const [submitting, setSubmitting] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -143,9 +147,16 @@ export function TransactionForm({
     );
   }, [selectedAccount, accountBalances]);
 
+  const showAdminFeeOption =
+    mode === 'create' &&
+    type === 'expense' &&
+    (paymentMethod === 'bank_transfer' || paymentMethod === 'e_wallet');
+
+  const effectiveAdminFee = showAdminFeeOption && adminFee && adminFee > 0 ? adminFee : 0;
+
   const projectedAccountBalance = React.useMemo(() => {
     if (!selectedAccount || !amount || amount <= 0) return null;
-    const nextDelta = type === 'income' ? amount : -amount;
+    const nextDelta = type === 'income' ? amount : -(amount + effectiveAdminFee);
     if (mode === 'edit' && initialTransaction && initialTransaction.accountId === selectedAccount.id) {
       const oldDelta =
         initialTransaction.type === 'income'
@@ -154,7 +165,15 @@ export function TransactionForm({
       return selectedAccountBalance - oldDelta + nextDelta;
     }
     return selectedAccountBalance + nextDelta;
-  }, [selectedAccount, selectedAccountBalance, amount, type, mode, initialTransaction]);
+  }, [
+    selectedAccount,
+    selectedAccountBalance,
+    amount,
+    effectiveAdminFee,
+    type,
+    mode,
+    initialTransaction,
+  ]);
 
   const allowedPaymentMethods = React.useMemo(
     () =>
@@ -213,7 +232,10 @@ export function TransactionForm({
 
     const res =
       mode === 'create'
-        ? await createTransaction(payload)
+        ? await createExpenseWithOptionalAdminFee({
+            ...payload,
+            adminFee: effectiveAdminFee,
+          })
         : await updateTransaction(initialTransaction!.id, payload);
 
     setSubmitting(false);
@@ -225,11 +247,16 @@ export function TransactionForm({
     }
 
     showToast(
-      mode === 'create' ? 'Transaksi berhasil disimpan.' : 'Transaksi berhasil diperbarui.'
+      mode === 'create'
+        ? effectiveAdminFee > 0
+          ? `Transaksi + biaya admin ${formatIdr(effectiveAdminFee)} berhasil disimpan.`
+          : 'Transaksi berhasil disimpan.'
+        : 'Transaksi berhasil diperbarui.'
     );
 
     if (addAnother && mode === 'create') {
       setAmount(null);
+      setAdminFee(null);
       setNote('');
       return;
     }
@@ -511,6 +538,60 @@ export function TransactionForm({
                 </option>
               ))}
             </NativeSelect>
+          </div>
+        ) : null}
+
+        {/* Optional Transfer Admin Fee (for bank_transfer / e_wallet expense) */}
+        {showAdminFeeOption ? (
+          <div className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--text-primary)]">
+                Biaya Admin Transfer (Opsional)
+              </span>
+              <div className="flex items-center gap-1.5">
+                {[
+                  { label: 'Gratis', val: null },
+                  { label: 'BI-FAST Rp 2.500', val: 2500 },
+                  { label: 'Online Rp 6.500', val: 6500 },
+                ].map((preset) => {
+                  const isChosen =
+                    preset.val === null ? !adminFee : adminFee === preset.val;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => setAdminFee(preset.val)}
+                      className={cn(
+                        'px-2.5 py-1 rounded-full text-[11px] border transition-colors cursor-pointer',
+                        isChosen
+                          ? 'bg-emerald-500/15 border-[var(--accent-primary)] text-[var(--accent-primary)] font-semibold'
+                          : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      )}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <CurrencyInput
+              id="tx-admin-fee"
+              label="Nominal Biaya Admin (IDR)"
+              value={adminFee}
+              onChange={setAdminFee}
+              placeholder="0 (otomatis dicatat ke Tagihan & Utilitas)"
+            />
+
+            {effectiveAdminFee > 0 && amount && amount > 0 ? (
+              <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                Total terpotong dari {selectedAccount?.name ?? 'akun'}:{' '}
+                <strong className="text-[var(--text-primary)]">
+                  {formatIdr(amount + effectiveAdminFee)}
+                </strong>{' '}
+                (termasuk admin {formatIdr(effectiveAdminFee)} sebagai transaksi terpisah).
+              </p>
+            ) : null}
           </div>
         ) : null}
 

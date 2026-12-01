@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowLeftRight,
@@ -41,6 +42,7 @@ import {
 } from '@/services/transactionService';
 
 export default function TransactionsPage() {
+  const router = useRouter();
   const { bootstrapReady, isMasked, showToast } = useAppContext();
   const defaultBounds = React.useMemo(() => getMonthDateBounds(getLocalMonth()), []);
 
@@ -335,7 +337,7 @@ export default function TransactionsPage() {
 
       {/* Filter Summary Strip */}
       {result ? (
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <Card className="p-3.5 sm:p-4">
             <p className="text-xs text-[var(--text-secondary)]">Pemasukan Filter</p>
             <MoneyText
@@ -354,7 +356,7 @@ export default function TransactionsPage() {
               className="font-bold text-sm sm:text-base mt-1 block"
             />
           </Card>
-          <Card className="p-3.5 sm:p-4">
+          <Card className="p-3.5 sm:p-4 col-span-2 sm:col-span-1">
             <p className="text-xs text-[var(--text-secondary)]">
               Selisih ({result.totalCount} tx)
             </p>
@@ -383,7 +385,7 @@ export default function TransactionsPage() {
             description="Mulai catat pemasukan dan pengeluaran harian Anda untuk memantau arus kas secara lokal."
             actionLabel="+ Catat Transaksi"
             onAction={() => {
-              window.location.href = '/app/transactions/new';
+              router.push('/app/transactions/new');
             }}
           />
         ) : (

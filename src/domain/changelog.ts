@@ -27,6 +27,41 @@ export const CHANGELOG_CHANGE_LABELS: Record<ChangelogChangeType, string> = {
 
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: '1.3.1',
+    date: '2026-12-02',
+    title: 'Biaya Admin Transfer Pengeluaran, UX Mobile Lebih Gesit & Optimasi Kinerja',
+    summary:
+      'Menambahkan dukungan biaya admin transfer langsung pada pencatatan pengeluaran, memperhalus UX mobile dan pintasan desktop, memangkas query IndexedDB ganda, serta menambahkan paginasi pada halaman Changelog.',
+    highlights: [
+      'Admin Fee Transfer',
+      'FAB Quick-Add Mobile',
+      'Swipe Kartu Akun',
+      'Shortcut N Desktop',
+      'Paginasi Changelog',
+      'Optimasi Kinerja',
+    ],
+    changes: [
+      {
+        type: 'added',
+        title: 'Biaya Admin Opsional pada Pengeluaran Transfer',
+        description:
+          'Saat mencatat pengeluaran lewat Transfer Bank atau E-Wallet, kini tersedia pilihan biaya admin (Gratis, BI-FAST Rp 2.500, Online Rp 6.500, atau nominal kustom) yang otomatis dicatat terpisah ke kategori Tagihan & Utilitas secara atomik.',
+      },
+      {
+        type: 'improved',
+        title: 'Pengalaman Mobile & Desktop Lebih Gesit + Paginasi Changelog',
+        description:
+          'Menambahkan tombol cepat (+ FAB) di mobile, posisi toast di atas agar tidak bertabrakan dengan navigasi bawah, strip Saldo per Akun yang dapat digeser horizontal di HP, ringkasan filter transaksi responsif, pintasan keyboard global N di desktop, serta paginasi di halaman Changelog.',
+      },
+      {
+        type: 'improved',
+        title: 'Optimasi Kinerja & Pengurangan Query IndexedDB',
+        description:
+          'Mememoisasi AppContextValue agar perubahan toast tidak me-render ulang seluruh halaman, menghapus query count() ganda pada useLiveQuery di 5 halaman, serta lazy-loading grafik Dashboard via next/dynamic.',
+      },
+    ],
+  },
+  {
     version: '1.3.0',
     date: '2026-11-29',
     title: 'Kendali Penuh Arus Kas: Safe-to-Spend, Forecast, Utang & Impor CSV',

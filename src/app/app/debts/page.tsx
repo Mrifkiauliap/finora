@@ -65,19 +65,6 @@ export default function DebtsPage() {
 
   const [deleteTarget, setDeleteTarget] = React.useState<DebtView | null>(null);
 
-  const dbTick = useLiveQuery(
-    async () => {
-      const [debts, payments, acc] = await Promise.all([
-        db.debts.count(),
-        db.debtPayments.count(),
-        db.accounts.count(),
-      ]);
-      return `${debts}-${payments}-${acc}`;
-    },
-    [],
-    ''
-  );
-
   const accounts = useLiveQuery(() => db.accounts.toArray(), [], []);
   const activeAccounts = React.useMemo(
     () =>
@@ -91,7 +78,7 @@ export default function DebtsPage() {
     if (!bootstrapReady) return null;
     const res = await listDebts();
     return res.ok ? res.data : null;
-  }, [bootstrapReady, dbTick]);
+  }, [bootstrapReady]);
 
   const openCreate = () => {
     setEditingDebt(null);

@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
@@ -21,7 +22,6 @@ import {
   Wallet,
 } from 'lucide-react';
 import { BudgetProgressCard } from '@/components/budgets/BudgetProgressCard';
-import { CashflowMiniChart } from '@/components/dashboard/CashflowMiniChart';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { CategoryBadge } from '@/components/shared/CategoryBadge';
 import { CategoryIcon } from '@/components/shared/CategoryIcon';
@@ -32,7 +32,6 @@ import { MoneyText } from '@/components/shared/MoneyText';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
-import { db } from '@/db/database';
 import { ACCOUNT_TYPE_LABELS, PAYMENT_METHOD_LABELS } from '@/domain/constants';
 import {
   formatIndonesianDate,
@@ -42,6 +41,15 @@ import {
 } from '@/domain/dates';
 import { getDashboardSummary, type DashboardSummary } from '@/services/dashboardService';
 import { loadDemoData } from '@/services/demoDataService';
+
+const CashflowMiniChart = dynamic(
+  () =>
+    import('@/components/dashboard/CashflowMiniChart').then((m) => m.CashflowMiniChart),
+  {
+    ssr: false,
+    loading: () => <Card className="h-72 animate-pulse" />,
+  }
+);
 
 export default function DashboardPage() {
   const { bootstrapReady, isMasked, showToast } = useAppContext();
@@ -60,21 +68,6 @@ export default function DashboardPage() {
     showToast('Data contoh berhasil dimuat! Jelajahi dashboard, akun, anggaran, target, dan analitik.');
   };
 
-  const reactiveCounts = useLiveQuery(
-    () =>
-      Promise.all([
-        db.accounts.count(),
-        db.accountTransfers.count(),
-        db.transactions.count(),
-        db.budgets.count(),
-        db.financialGoals.count(),
-        db.categories.count(),
-        db.recurringTransactions.count(),
-      ]),
-    [],
-    [0, 0, 0, 0, 0, 0, 0]
-  );
-
   const queryState = useLiveQuery(async (): Promise<{
     ok: boolean;
     data?: DashboardSummary;
@@ -84,7 +77,7 @@ export default function DashboardPage() {
     const res = await getDashboardSummary(selectedMonth);
     if (!res.ok) return { ok: false, errorMessage: res.error.message };
     return { ok: true, data: res.data };
-  }, [bootstrapReady, selectedMonth, reactiveCounts]);
+  }, [bootstrapReady, selectedMonth]);
 
   const loading = !bootstrapReady || queryState === undefined || (queryState.ok && !queryState.data);
 
@@ -432,12 +425,12 @@ export default function DashboardPage() {
               Kelola & Transfer <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </CardHeader>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-1 -mx-1 px-1 sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible">
             {summary.accounts.slice(0, 4).map((acc) => (
               <Link
                 key={acc.id}
                 href={`/app/accounts/${acc.id}`}
-                className="group flex items-center gap-3 p-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/60 transition-colors"
+                className="group min-w-[205px] shrink-0 snap-start sm:min-w-0 flex items-center gap-3 p-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/60 transition-colors"
               >
                 <div
                   className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"

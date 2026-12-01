@@ -13,7 +13,6 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input, NativeSelect } from '@/components/ui/Input';
 import { APP_CONFIG } from '@/config/app';
-import { db } from '@/db/database';
 import type { TransactionType } from '@/db/types';
 import { ACCOUNT_TYPE_LABELS, PAYMENT_METHOD_LABELS } from '@/domain/constants';
 import {
@@ -37,15 +36,6 @@ export default function ReportsPage() {
   const [typeFilter, setTypeFilter] = React.useState<TransactionType | 'all'>('all');
   const [exporting, setExporting] = React.useState(false);
 
-  const dbCounts = useLiveQuery(async () => {
-    const [txCount, accCount, trCount] = await Promise.all([
-      db.transactions.count(),
-      db.accounts.count(),
-      db.accountTransfers.count(),
-    ]);
-    return `${txCount}-${accCount}-${trCount}`;
-  }, [], '');
-
   const dataState = useLiveQuery(async () => {
     if (!bootstrapReady) return null;
     const [txRes, accountsRes] = await Promise.all([
@@ -58,7 +48,7 @@ export default function ReportsPage() {
       listAccounts({ includeArchived: true }),
     ]);
     return { txRes, accountsRes };
-  }, [bootstrapReady, startDate, endDate, accountFilter, typeFilter, dbCounts]);
+  }, [bootstrapReady, startDate, endDate, accountFilter, typeFilter]);
 
   const handleExportCsv = async () => {
     setExporting(true);

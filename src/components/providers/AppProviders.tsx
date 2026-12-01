@@ -198,22 +198,38 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const value: AppContextValue = {
-    settings,
-    resolvedTheme,
-    isMasked: settings?.showBalancesMasked ?? false,
-    useCalculatorKeypad: settings?.useCalculatorKeypad ?? true,
-    isPinLockEnabled,
-    isLocked,
-    lockAppNow,
-    unlockApp,
-    togglePrivacyMask,
-    setThemePreference,
-    showToast,
-    bootstrapReady,
-    recurringGeneratedCount,
-    cappedRuleIds,
-  };
+  const value = React.useMemo<AppContextValue>(
+    () => ({
+      settings,
+      resolvedTheme,
+      isMasked: settings?.showBalancesMasked ?? false,
+      useCalculatorKeypad: settings?.useCalculatorKeypad ?? true,
+      isPinLockEnabled,
+      isLocked,
+      lockAppNow,
+      unlockApp,
+      togglePrivacyMask,
+      setThemePreference,
+      showToast,
+      bootstrapReady,
+      recurringGeneratedCount,
+      cappedRuleIds,
+    }),
+    [
+      settings,
+      resolvedTheme,
+      isPinLockEnabled,
+      isLocked,
+      lockAppNow,
+      unlockApp,
+      togglePrivacyMask,
+      setThemePreference,
+      showToast,
+      bootstrapReady,
+      recurringGeneratedCount,
+      cappedRuleIds,
+    ]
+  );
 
   if (bootstrapError) {
     return (
@@ -232,7 +248,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="no-print fixed bottom-20 md:bottom-6 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] sm:w-auto pointer-events-none"
+        className="no-print fixed top-16 sm:top-auto sm:bottom-6 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] sm:w-auto pointer-events-none"
       >
         {toasts.map((toast) => (
           <div

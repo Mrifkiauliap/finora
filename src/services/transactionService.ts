@@ -5,6 +5,7 @@ import type {
   TransactionType,
   TransactionView,
 } from '@/db/types';
+import { MAX_IDR_AMOUNT } from '@/domain/constants';
 import { calculateCashflowSummary } from '@/domain/financeCalculators';
 import {
   CreateTransactionSchema,
@@ -127,6 +128,143 @@ export async function createTransaction(
     );
 
     return ok(created);
+  } catch (error) {
+    return mapDexieError(error);
+  }
+}
+
+export async function createExpenseWithOptionalAdminFee(
+  input: CreateTransactionInput & { adminFee?: number },
+  database: FinoraDatabase = db
+): Promise<
+  ServiceResult<{
+    transaction: TransactionRecord;
+    adminFeeTransaction: TransactionRecord | null;
+  }>
+> {
+  const adminFee = input.adminFee ?? 0;
+  if (adminFee !== 0) {
+    if (!Number.isSafeInteger(adminFee) || adminFee < 0 || adminFee > MAX_IDR_AMOUNT) {
+      return err('VALIDATION_ERROR', 'Biaya admin transfer harus berupa bilangan bulat IDR yang valid.');
+    }
+    if (input.type !== 'expense') {
+      return err(
+        'BUSINESS_RULE_VIOLATION',
+        'Biaya admin hanya dapat ditambahkan pada transaksi pengeluaran.'
+      );
+    }
+  }
+
+  const parsed = CreateTransactionSchema.safeParse({
+    type: input.type,
+    amount: input.amount,
+    categoryId: input.categoryId,
+    accountId: input.accountId,
+    date: input.date,
+    note: input.note,
+    paymentMethod: input.paymentMethod,
+  });
+  if (!parsed.success) {
+    return mapZodError(parsed.error);
+  }
+
+  const data = parsed.data;
+  try {
+    const result = await database.transaction(
+      'rw',
+      database.accounts,
+      database.categories,
+      database.transactions,
+      async () => {
+        const [category, account, allCategories] = await Promise.all([
+          database.categories.get(data.categoryId),
+          database.accounts.get(data.accountId),
+          database.categories.toArray(),
+        ]);
+
+        if (!category) {
+          throw new ServiceDomainError({
+            code: 'NOT_FOUND',
+            message: 'Kategori yang dipilih tidak ditemukan.',
+            fieldErrors: { categoryId: ['Kategori tidak ditemukan.'] },
+          });
+        }
+        if (category.type !== data.type) {
+          throw new ServiceDomainError({
+            code: 'BUSINESS_RULE_VIOLATION',
+            message: 'Tipe kategori tidak cocok dengan tipe transaksi.',
+            fieldErrors: { categoryId: ['Pilih kategori yang sesuai tipe transaksi.'] },
+          });
+        }
+        if (category.isArchived) {
+          throw new ServiceDomainError({
+            code: 'BUSINESS_RULE_VIOLATION',
+            message: 'Kategori yang sudah diarsipkan tidak dapat dipakai untuk transaksi baru.',
+            fieldErrors: { categoryId: ['Kategori sudah diarsipkan.'] },
+          });
+        }
+
+        if (!account) {
+          throw new ServiceDomainError({
+            code: 'NOT_FOUND',
+            message: 'Akun yang dipilih tidak ditemukan.',
+            fieldErrors: { accountId: ['Akun tidak ditemukan.'] },
+          });
+        }
+        if (account.isArchived) {
+          throw new ServiceDomainError({
+            code: 'BUSINESS_RULE_VIOLATION',
+            message: 'Akun yang sudah diarsipkan tidak dapat dipakai untuk transaksi baru.',
+            fieldErrors: { accountId: ['Akun sudah diarsipkan.'] },
+          });
+        }
+
+        const nowIso = new Date().toISOString();
+        const mainRecord: TransactionRecord = {
+          id: generateUuid(),
+          type: data.type,
+          amount: data.amount,
+          categoryId: data.categoryId,
+          accountId: data.accountId,
+          date: data.date,
+          note: data.note,
+          paymentMethod: data.paymentMethod,
+          recurringRuleId: null,
+          recurringOccurrenceDate: null,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        await database.transactions.add(mainRecord);
+
+        let adminFeeRecord: TransactionRecord | null = null;
+        if (adminFee > 0) {
+          const feeCategory =
+            allCategories.find((c) => c.id === 'cat-sys-bills' && !c.isArchived) ??
+            allCategories.find((c) => c.id === 'cat-sys-other-expense' && !c.isArchived) ??
+            category;
+
+          adminFeeRecord = {
+            id: generateUuid(),
+            type: 'expense',
+            amount: adminFee,
+            categoryId: feeCategory.id,
+            accountId: data.accountId,
+            date: data.date,
+            note: data.note ? `Biaya admin transfer (${data.note})` : 'Biaya admin transfer',
+            paymentMethod: data.paymentMethod,
+            recurringRuleId: null,
+            recurringOccurrenceDate: null,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+          await database.transactions.add(adminFeeRecord);
+        }
+
+        return { transaction: mainRecord, adminFeeTransaction: adminFeeRecord };
+      }
+    );
+
+    return ok(result);
   } catch (error) {
     return mapDexieError(error);
   }

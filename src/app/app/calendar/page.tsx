@@ -22,7 +22,7 @@ import { MoneyText } from '@/components/shared/MoneyText';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
-import { db } from '@/db/database';
+import { Input } from '@/components/ui/Input';
 import type { RecurringRuleView, TransactionView } from '@/db/types';
 import {
   buildMonthCalendarGrid,
@@ -72,16 +72,6 @@ export default function CalendarPage() {
   const weekdayLabels =
     firstDayOfWeek === 0 ? WEEKDAY_LABELS_SUNDAY : WEEKDAY_LABELS_MONDAY;
 
-  const dbCounts = useLiveQuery(async () => {
-    const [txCount, recCount, catCount, accCount] = await Promise.all([
-      db.transactions.count(),
-      db.recurringTransactions.count(),
-      db.categories.count(),
-      db.accounts.count(),
-    ]);
-    return `${txCount}-${recCount}-${catCount}-${accCount}`;
-  }, [], '');
-
   const dataState = useLiveQuery(async () => {
     if (!bootstrapReady) return null;
     const bounds = getMonthDateBounds(selectedMonth);
@@ -97,7 +87,7 @@ export default function CalendarPage() {
       txResult: txRes.ok ? txRes.data : null,
       recurringRules: recurringRes.ok ? recurringRes.data : [],
     };
-  }, [bootstrapReady, selectedMonth, dbCounts]);
+  }, [bootstrapReady, selectedMonth]);
 
   const calendarCells = React.useMemo(
     () => buildMonthCalendarGrid(selectedMonth, firstDayOfWeek, today),

@@ -28,7 +28,6 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
-import { db } from '@/db/database';
 import { formatIndonesianDate } from '@/domain/dates';
 import type { ForecastHorizonDays, ForecastScenarioInput } from '@/domain/forecast';
 import { formatCompactIdr, formatIdr } from '@/domain/money';
@@ -49,21 +48,10 @@ export default function ForecastPage() {
   const [horizonDays, setHorizonDays] = React.useState<ForecastHorizonDays>(30);
   const [scenario, setScenario] = React.useState<ForecastScenarioInput>(DEFAULT_SCENARIO);
 
-  const dbTick = useLiveQuery(async () => {
-    const [acc, tx, rec, bgt, tr] = await Promise.all([
-      db.accounts.count(),
-      db.transactions.count(),
-      db.recurringTransactions.count(),
-      db.budgets.count(),
-      db.accountTransfers.count(),
-    ]);
-    return `${acc}-${tx}-${rec}-${bgt}-${tr}`;
-  }, [], '');
-
   const forecastRes = useLiveQuery(async () => {
     if (!bootstrapReady) return null;
     return getForecastData({ horizonDays, scenario });
-  }, [bootstrapReady, horizonDays, scenario, dbTick]);
+  }, [bootstrapReady, horizonDays, scenario]);
 
   const loading = !bootstrapReady || forecastRes === undefined || forecastRes === null;
   const forecast = forecastRes?.ok ? forecastRes.data : null;

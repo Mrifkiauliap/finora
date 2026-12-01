@@ -1,8 +1,16 @@
 'use client';
 
 import * as React from 'react';
-import { History, PlusCircle, Sparkles, Wrench } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  History,
+  PlusCircle,
+  Sparkles,
+  Wrench,
+} from 'lucide-react';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CURRENT_DB_SCHEMA_VERSION } from '@/db/database';
 import {
@@ -26,8 +34,11 @@ const CHANGE_TYPE_ICON = {
   fixed: Wrench,
 } as const;
 
+const RELEASES_PER_PAGE = 2;
+
 export default function ChangelogPage() {
   const [filterType, setFilterType] = React.useState<ChangelogChangeType | 'all'>('all');
+  const [page, setPage] = React.useState(1);
 
   const visibleEntries = React.useMemo(() => {
     return CHANGELOG_ENTRIES.map((entry) => ({
@@ -38,6 +49,19 @@ export default function ChangelogPage() {
           : entry.changes.filter((c) => c.type === filterType),
     })).filter((entry) => entry.changes.length > 0);
   }, [filterType]);
+
+  const totalPages = Math.max(1, Math.ceil(visibleEntries.length / RELEASES_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * RELEASES_PER_PAGE;
+  const paginatedEntries = React.useMemo(
+    () => visibleEntries.slice(startIndex, startIndex + RELEASES_PER_PAGE),
+    [visibleEntries, startIndex]
+  );
+
+  const handleFilterChange = (next: ChangelogChangeType | 'all') => {
+    setFilterType(next);
+    setPage(1);
+  };
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
@@ -62,35 +86,43 @@ export default function ChangelogPage() {
         </div>
       </Card>
 
-      {/* Filter Bar */}
-      <div className="inline-flex flex-wrap rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-1 gap-1">
-        {(
-          [
-            ['all', 'Semua'],
-            ['added', 'Fitur Baru'],
-            ['improved', 'Peningkatan'],
-            ['fixed', 'Perbaikan'],
-          ] as const
-        ).map(([val, label]) => (
-          <button
-            key={val}
-            type="button"
-            onClick={() => setFilterType(val)}
-            className={cn(
-              'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer',
-              filterType === val
-                ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)] font-semibold'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            )}
-          >
-            {label}
-          </button>
-        ))}
+      {/* Filter Bar + Count */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex flex-wrap rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-1 gap-1">
+          {(
+            [
+              ['all', 'Semua'],
+              ['added', 'Fitur Baru'],
+              ['improved', 'Peningkatan'],
+              ['fixed', 'Perbaikan'],
+            ] as const
+          ).map(([val, label]) => (
+            <button
+              key={val}
+              type="button"
+              onClick={() => handleFilterChange(val)}
+              className={cn(
+                'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer',
+                filterType === val
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)] font-semibold'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+          Menampilkan {visibleEntries.length === 0 ? 0 : startIndex + 1}–
+          {Math.min(startIndex + RELEASES_PER_PAGE, visibleEntries.length)} dari{' '}
+          {visibleEntries.length} rilis
+        </span>
       </div>
 
       {/* Release Timeline */}
       <div className="space-y-5">
-        {visibleEntries.map((entry) => (
+        {paginatedEntries.map((entry) => (
           <Card key={entry.version} className="p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
               <div className="space-y-1">
@@ -153,6 +185,55 @@ export default function ChangelogPage() {
           </Card>
         ))}
       </div>
+
+      {/* Pagination Controls */}
+      {totalPages > 1 ? (
+        <div className="flex items-center justify-between gap-3 pt-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={safePage <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            <ChevronLeft className="w-4 h-4" />
+            Sebelumnya
+          </Button>
+
+          <div className="flex items-center gap-1.5">
+            {Array.from({ length: totalPages }).map((_, idx) => {
+              const pageNum = idx + 1;
+              const active = pageNum === safePage;
+              return (
+                <button
+                  key={pageNum}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  aria-label={`Halaman ${pageNum}`}
+                  onClick={() => setPage(pageNum)}
+                  className={cn(
+                    'w-8 h-8 rounded-lg text-xs font-semibold tabular-nums transition-colors cursor-pointer border',
+                    active
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)] border-transparent'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
+                  )}
+                >
+                  {pageNum}
+                </button>
+              );
+            })}
+          </div>
+
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={safePage >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+          >
+            Berikutnya
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }
