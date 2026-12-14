@@ -27,6 +27,47 @@ export const CHANGELOG_CHANGE_LABELS: Record<ChangelogChangeType, string> = {
 
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: '1.4.1',
+    date: '2026-12-14',
+    title: 'Tampilan Lebih Tenang, Pintasan Lebih Cepat & Resmi Open Source',
+    summary:
+      'Merapikan seluruh antarmuka menjadi minimalis dan bebas gaya generik, menghadirkan sidebar lipat serta panduan pintasan keyboard, halaman publik bergaya editorial, dan merilis Finora sebagai Open Source berlisensi MIT.',
+    highlights: [
+      'UI Minimalis Anti-Slop',
+      'Sidebar Lipat dengan [',
+      'Panduan Pintasan dengan ?',
+      'Halaman Publik Editorial',
+      'Filter Periode 1-Klik',
+      'Open Source MIT',
+    ],
+    changes: [
+      {
+        type: 'improved',
+        title: 'Poles UI Minimalis dengan Sidebar Lipat & Panduan Pintasan',
+        description:
+          'Antarmuka dibersihkan dari elemen dekoratif berlebih. Sidebar dapat dilipat dengan tombol [ dan panduan pintasan keyboard terbuka lewat tombol ?.',
+      },
+      {
+        type: 'improved',
+        title: 'Halaman Publik Editorial & Preview Interaktif',
+        description:
+          'Halaman publik dirancang ulang dengan tata letak editorial dan preview aplikasi interaktif agar fitur Finora mudah dipahami sebelum dipakai.',
+      },
+      {
+        type: 'improved',
+        title: 'Dashboard Lebih Tenang & Filter Periode 1-Klik di Transaksi',
+        description:
+          'Dashboard menampilkan informasi yang lebih ringkas, dan halaman Transaksi kini memiliki filter periode yang bisa dipilih dengan satu klik.',
+      },
+      {
+        type: 'added',
+        title: 'Rilis Open Source Berlisensi MIT',
+        description:
+          'Kode Finora kini terbuka di bawah lisensi MIT, lengkap dengan LICENSE dan panduan kontribusi di CONTRIBUTING.md.',
+      },
+    ],
+  },
+  {
     version: '1.4.0',
     date: '2026-12-02',
     title: 'Brankas Backup Terenkripsi, Pencarian Global, Aksi Massal & Tinjauan Bulanan',
@@ -176,7 +217,7 @@ export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
       },
       {
         type: 'added',
-        title: 'Catatan Utang & Piutang (/app/debts) — FinoraDB v3',
+        title: 'Catatan Utang & Piutang (/app/debts): FinoraDB v3',
         description:
           'Lacak utang dan piutang per pihak, tanggal jatuh tempo, progres pelunasan, cicilan bertahap dengan opsi sinkronisasi otomatis ke saldo akun, serta dukungan penuh Backup JSON & Sync P2P.',
       },
@@ -371,7 +412,7 @@ export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
     version: '1.0.0',
     date: '2026-11-15',
-    title: 'Rilis Perdana Finora — Local-First Personal Finance',
+    title: 'Rilis Perdana Finora: Local-First Personal Finance',
     summary:
       'Peluncuran awal Finora sebagai aplikasi manajemen keuangan pribadi 100% lokal di perangkat tanpa backend dan tanpa pelacakan.',
     highlights: ['IndexedDB Lokal', 'Anggaran & Target', 'Backup SHA-256', 'PWA Offline'],

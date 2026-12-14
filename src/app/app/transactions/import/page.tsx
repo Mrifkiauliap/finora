@@ -529,7 +529,7 @@ export default function ImportCsvPage() {
                     <td className="py-2 px-3 whitespace-nowrap">{item.accountName}</td>
                     <td className="py-2 px-3 whitespace-nowrap">{item.categoryName}</td>
                     <td className="py-2 px-3 max-w-[180px] truncate text-[var(--text-secondary)]">
-                      {item.note || '—'}
+                      {item.note || '-'}
                     </td>
                     <td className="py-2 px-3 whitespace-nowrap text-right font-semibold">
                       {item.valid ? (
@@ -541,7 +541,7 @@ export default function ImportCsvPage() {
                           size="sm"
                         />
                       ) : (
-                        '—'
+                        '-'
                       )}
                     </td>
                   </tr>

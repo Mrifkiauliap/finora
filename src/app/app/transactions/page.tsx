@@ -33,11 +33,16 @@ import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
 } from '@/domain/constants';
+import { format, subDays } from 'date-fns';
 import {
   formatIndonesianDate,
   getLocalMonth,
+  getLocalToday,
   getMonthDateBounds,
+  parseLocalDate,
+  shiftMonth,
 } from '@/domain/dates';
+import { cn } from '@/lib/cn';
 import {
   bulkDeleteTransactions,
   bulkUpdateTransactionsAccount,
@@ -51,6 +56,32 @@ export default function TransactionsPage() {
   const router = useRouter();
   const { bootstrapReady, isMasked, showToast } = useAppContext();
   const defaultBounds = React.useMemo(() => getMonthDateBounds(getLocalMonth()), []);
+
+  const periodPresets = React.useMemo(() => {
+    const today = getLocalToday();
+    const currentMonth = getLocalMonth();
+    const currentBounds = getMonthDateBounds(currentMonth);
+    const prevBounds = getMonthDateBounds(shiftMonth(currentMonth, -1));
+    const sevenDaysStart = format(subDays(parseLocalDate(today), 6), 'yyyy-MM-dd');
+
+    return [
+      { id: 'today', label: 'Hari Ini', startDate: today, endDate: today },
+      { id: '7d', label: '7 Hari', startDate: sevenDaysStart, endDate: today },
+      {
+        id: 'this_month',
+        label: 'Bulan Ini',
+        startDate: currentBounds.startDate,
+        endDate: currentBounds.endDate,
+      },
+      {
+        id: 'last_month',
+        label: 'Bulan Lalu',
+        startDate: prevBounds.startDate,
+        endDate: prevBounds.endDate,
+      },
+      { id: 'all', label: 'Semua Waktu', startDate: '', endDate: '' },
+    ] as const;
+  }, []);
 
   const [searchInput, setSearchInput] = React.useState('');
   const [debouncedSearch, setDebouncedSearch] = React.useState('');
@@ -457,6 +488,38 @@ export default function TransactionsPage() {
         </div>
       </div>
 
+      {/* 1-Tap Period Preset Chips */}
+      <div
+        role="group"
+        aria-label="Preset rentang periode transaksi"
+        className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0"
+      >
+        {periodPresets.map((preset) => {
+          const isActive =
+            startDate === preset.startDate && endDate === preset.endDate;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => {
+                setStartDate(preset.startDate);
+                setEndDate(preset.endDate);
+                setPage(1);
+              }}
+              className={cn(
+                'inline-flex items-center justify-center min-h-11 sm:min-h-8 px-3 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]',
+                isActive
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)] border-transparent'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)] hover:border-[var(--border-control)]'
+              )}
+            >
+              {preset.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Desktop Filter Panel */}
       <Card className="hidden lg:block p-4">{filterControls}</Card>
 
@@ -653,7 +716,7 @@ export default function TransactionsPage() {
                         </span>
                       </td>
                       <td className="py-3.5 px-4 max-w-xs truncate text-[var(--text-secondary)]">
-                        {tx.note || '—'}
+                        {tx.note || '-'}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap text-xs text-[var(--text-secondary)]">
                         {PAYMENT_METHOD_LABELS[tx.paymentMethod]}

@@ -383,7 +383,7 @@ export default function SyncPage() {
               <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-4 sm:p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)]">
-                    Langkah 1 — Pindai atau Salin ke Tujuan
+                    Langkah 1: Pindai atau Salin ke Tujuan
                   </span>
                   <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
                     <Button
@@ -429,7 +429,7 @@ export default function SyncPage() {
               <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-4 sm:p-5 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)]">
-                    Langkah 2 — Pindai / Tempel Balasan
+                    Langkah 2: Pindai / Tempel Balasan
                   </span>
                   <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
                     <Button
@@ -539,7 +539,7 @@ export default function SyncPage() {
             <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-4 sm:p-5 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)]">
-                  Langkah 1 — Pindai / Tempel Kode Offer
+                  Langkah 1: Pindai / Tempel Kode Offer
                 </span>
                 <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
                   <Button
@@ -587,7 +587,7 @@ export default function SyncPage() {
             <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-4 sm:p-5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)]">
-                  Langkah 2 — Tunjukkan QR Balasan ke Pengirim
+                  Langkah 2: Tunjukkan QR Balasan ke Pengirim
                 </span>
                 <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
                   <Button

@@ -232,7 +232,7 @@ export default function MonthlyReviewPage() {
           <FinoraLogo size={36} />
           <div>
             <p className="text-lg font-bold text-slate-900">
-              {APP_CONFIG.name} — Tinjauan Keuangan Bulanan
+              {APP_CONFIG.name}: Tinjauan Keuangan Bulanan
             </p>
             <p className="text-xs text-slate-600">
               Periode: {formatIndonesianMonth(selectedMonth)} • Dicetak{' '}
@@ -368,7 +368,7 @@ export default function MonthlyReviewPage() {
             <Card className="p-4">
               <p className="text-xs text-[var(--text-secondary)]">Rasio Tabungan</p>
               <p className="text-xl font-bold tabular-nums text-[var(--text-primary)] mt-1">
-                {review.savingsRatePct === null ? '—' : `${review.savingsRatePct}%`}
+                {review.savingsRatePct === null ? '-' : `${review.savingsRatePct}%`}
               </p>
               <p className="text-[11px] text-[var(--text-secondary)] mt-1">
                 {review.prevSavingsRatePct !== null
@@ -404,7 +404,7 @@ export default function MonthlyReviewPage() {
               <div className="space-y-4">
                 <div className="flex items-baseline gap-2">
                   <span className="text-3xl font-extrabold tabular-nums text-[var(--text-primary)]">
-                    {review.health.overallScore ?? '—'}
+                    {review.health.overallScore ?? '-'}
                   </span>
                   <span className="text-xs text-[var(--text-secondary)]">/ 100</span>
                 </div>

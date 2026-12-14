@@ -819,7 +819,7 @@ export default function AccountsPage() {
                 >
                   {activeAccounts.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.name} — {isMasked ? 'Rp •••••••' : formatIdr(a.currentBalance)}
+                      {a.name}: {isMasked ? 'Rp •••••••' : formatIdr(a.currentBalance)}
                     </option>
                   ))}
                 </NativeSelect>
@@ -835,7 +835,7 @@ export default function AccountsPage() {
                 >
                   {activeAccounts.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.name} — {isMasked ? 'Rp •••••••' : formatIdr(a.currentBalance)}
+                      {a.name}: {isMasked ? 'Rp •••••••' : formatIdr(a.currentBalance)}
                     </option>
                   ))}
                 </NativeSelect>

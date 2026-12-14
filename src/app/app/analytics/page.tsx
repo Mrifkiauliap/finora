@@ -185,7 +185,7 @@ export default function AnalyticsPage() {
           subtitle={
             report?.currentSummary.savingsRatePct === null ||
             report?.currentSummary.savingsRatePct === undefined
-              ? 'Rasio tabungan: —'
+              ? 'Rasio tabungan: -'
               : `Rasio tabungan: ${report.currentSummary.savingsRatePct.toLocaleString('id-ID')}%`
           }
           icon={Lightbulb}

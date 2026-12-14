@@ -3,32 +3,115 @@
 import * as React from 'react';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { PinLockOverlay } from '@/components/security/PinLockOverlay';
-import { AppSidebar } from './AppSidebar';
+import { cn } from '@/lib/cn';
+import { AppSidebar, SIDEBAR_STORAGE_KEY } from './AppSidebar';
 import { CommandPalette } from './CommandPalette';
 import { DemoModeBanner } from './DemoModeBanner';
+import { KeyboardShortcutsDialog } from './KeyboardShortcutsDialog';
 import { MobileBottomNav } from './MobileBottomNav';
 import { OfflineStatusBanner } from './OfflineStatusBanner';
 import { SwUpdateBanner } from './SwUpdateBanner';
 import { TopHeader } from './TopHeader';
 
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) {
+    return true;
+  }
+  return Boolean(target.closest('[contenteditable="true"]'));
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { isLocked, unlockApp } = useAppContext();
   const [commandOpen, setCommandOpen] = React.useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
+
+  React.useEffect(() => {
+    try {
+      setSidebarCollapsed(window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true');
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  const toggleSidebar = React.useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage access errors
+      }
+      return next;
+    });
+  }, []);
+
+  React.useEffect(() => {
+    const handleToggleSidebarEvent = () => {
+      toggleSidebar();
+    };
+    const handleOpenShortcutsEvent = () => {
+      setShortcutsOpen(true);
+    };
+
+    window.addEventListener('finora:toggle-sidebar', handleToggleSidebarEvent);
+    window.addEventListener('finora:open-shortcuts', handleOpenShortcutsEvent);
+    return () => {
+      window.removeEventListener('finora:toggle-sidebar', handleToggleSidebarEvent);
+      window.removeEventListener('finora:open-shortcuts', handleOpenShortcutsEvent);
+    };
+  }, [toggleSidebar]);
+
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isLocked) {
+        return;
+      }
+      if (isEditableTarget(e.target)) {
+        return;
+      }
+
+      if (e.key === '[' && !commandOpen) {
+        e.preventDefault();
+        toggleSidebar();
+        return;
+      }
+
+      if (e.key === '?' && !commandOpen) {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [commandOpen, isLocked, toggleSidebar]);
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col print:bg-white">
-      <AppSidebar />
-      <div className="lg:pl-64 print:pl-0 flex-1 flex flex-col min-w-0">
+      <AppSidebar collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebar} />
+      <div
+        className={cn(
+          'print:pl-0 flex-1 flex flex-col min-w-0 transition-[padding] duration-150 ease-out',
+          sidebarCollapsed ? 'lg:pl-[68px]' : 'lg:pl-60'
+        )}
+      >
         <OfflineStatusBanner />
         <SwUpdateBanner />
         <DemoModeBanner />
-        <TopHeader onOpenCommand={() => setCommandOpen(true)} />
+        <TopHeader
+          onOpenCommand={() => setCommandOpen(true)}
+          onOpenShortcuts={() => setShortcutsOpen(true)}
+        />
         <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 lg:py-8 pb-24 lg:pb-8 print:max-w-none print:p-0 print:m-0">
           {children}
         </main>
       </div>
       <MobileBottomNav />
       <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
+      <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       {isLocked ? <PinLockOverlay onUnlocked={unlockApp} /> : null}
     </div>
   );

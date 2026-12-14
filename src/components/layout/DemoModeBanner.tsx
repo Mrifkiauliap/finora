@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Sparkles } from 'lucide-react';
+import { Database } from 'lucide-react';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Button } from '@/components/ui/Button';
@@ -40,13 +40,13 @@ export function DemoModeBanner() {
         className="no-print bg-[var(--brand-subtle)] border-b border-[var(--brand-soft)] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs sm:text-sm"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <Sparkles className="w-4 h-4 text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
+          <Database className="w-4 h-4 text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
           <p className="text-[var(--text-primary)]">
             <strong className="font-semibold text-[var(--accent-primary)]">
-              Mode Data Contoh (Demo)
+              Mode Data Contoh (Demo):
             </strong>{' '}
             <span className="text-[var(--text-secondary)]">
-              — Data ini hanya contoh untuk mencoba Finora. Hapus semua untuk mulai mencatat keuangan asli Anda.
+              Data ini hanya contoh untuk mencoba Finora. Hapus semua untuk mulai mencatat keuangan asli Anda.
             </span>
           </p>
         </div>

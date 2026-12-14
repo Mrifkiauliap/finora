@@ -7,18 +7,15 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertTriangle,
   ArrowDownLeft,
-  ArrowRight,
   ArrowUpRight,
   CalendarClock,
   ChevronLeft,
   ChevronRight,
+  Database,
   DatabaseBackup,
-  HeartPulse,
   Percent,
   PiggyBank,
   Plus,
-  ShieldCheck,
-  Sparkles,
   Wallet,
 } from 'lucide-react';
 import { BudgetProgressCard } from '@/components/budgets/BudgetProgressCard';
@@ -51,6 +48,13 @@ const CashflowMiniChart = dynamic(
     loading: () => <Card className="h-72 animate-pulse" />,
   }
 );
+
+const QUICK_JUMP_LINKS = [
+  { label: 'Forecast', href: '/app/forecast' },
+  { label: 'Tinjauan Bulanan', href: '/app/review' },
+  { label: 'Impor CSV', href: '/app/transactions/import' },
+  { label: 'Tagihan', href: '/app/recurring' },
+] as const;
 
 export default function DashboardPage() {
   const { bootstrapReady, isMasked, showToast } = useAppContext();
@@ -96,35 +100,66 @@ export default function DashboardPage() {
   const summary = queryState?.data;
   const isEmptyState = summary && summary.totalTransactionCount === 0;
 
+  // Honest MoM Net Cashflow delta: only computed when previous month has real recorded activity (R-17)
+  const trendPoints = summary?.cashflowTrend6Months ?? [];
+  const currentTrendPoint =
+    trendPoints.length >= 1 ? trendPoints[trendPoints.length - 1] : undefined;
+  const prevTrendPoint =
+    trendPoints.length >= 2 ? trendPoints[trendPoints.length - 2] : undefined;
+  const hasPrevMonthRealData =
+    prevTrendPoint !== undefined &&
+    (prevTrendPoint.income > 0 || prevTrendPoint.expense > 0);
+  const momNetCashflowDelta =
+    hasPrevMonthRealData && currentTrendPoint && prevTrendPoint
+      ? currentTrendPoint.netCashflow - prevTrendPoint.netCashflow
+      : null;
+
   return (
     <div className="space-y-6">
-      {/* Month Selector & Quick Action */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Bulan sebelumnya"
-            onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
+      {/* Month Selector, Quick-Jump Ledger Strip & Primary Action */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div className="inline-flex items-center gap-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Bulan sebelumnya"
+              onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+            <span className="px-3 text-sm font-semibold text-[var(--text-primary)] min-w-[136px] text-center capitalize">
+              {formatIndonesianMonth(selectedMonth)}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Bulan berikutnya"
+              onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+          </div>
+
+          <nav
+            aria-label="Pintasan buku kas"
+            className="flex items-center gap-1 overflow-x-auto max-w-full"
           >
-            <ChevronLeft className="w-4 h-4" />
-          </Button>
-          <span className="px-3 text-sm font-semibold text-[var(--text-primary)] min-w-[136px] text-center capitalize">
-            {formatIndonesianMonth(selectedMonth)}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Bulan berikutnya"
-            onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
-          >
-            <ChevronRight className="w-4 h-4" />
-          </Button>
+            {QUICK_JUMP_LINKS.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="inline-flex items-center min-h-11 sm:min-h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] whitespace-nowrap transition-colors"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
         </div>
 
         <Link
           href="/app/transactions/new"
-          className="hidden sm:inline-flex items-center gap-2 h-10 px-4 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm transition-colors"
+          className="hidden sm:inline-flex items-center gap-2 h-10 px-4 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm transition-colors shrink-0"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
           Catat Transaksi
@@ -135,7 +170,7 @@ export default function DashboardPage() {
       {summary?.shouldRemindBackup && !dismissBackupBanner ? (
         <div
           role="status"
-          className="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="flex items-start gap-3">
             <DatabaseBackup
@@ -154,7 +189,7 @@ export default function DashboardPage() {
           <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/app/settings/backup"
-              className="h-9 px-3.5 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-foreground)] text-xs font-semibold inline-flex items-center"
+              className="h-9 px-3.5 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] text-xs font-semibold inline-flex items-center transition-colors"
             >
               Backup Sekarang
             </Link>
@@ -169,23 +204,25 @@ export default function DashboardPage() {
         </div>
       ) : null}
 
-      {/* Hero + KPI Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
-        <Card className="lg:col-span-4 flex flex-col justify-between bg-[var(--bg-surface)]">
+      {/* Focal Ledger Hero (Saldo Tersedia) + Subordinate Monthly Flow Strip */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
+        <Card className="lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between bg-[var(--bg-surface)] border-[var(--border-subtle)]">
           {loading ? (
-            <div className="animate-pulse space-y-3">
+            <div className="animate-pulse space-y-4">
               <div className="h-4 w-32 rounded bg-[var(--bg-elevated)]" />
-              <div className="h-9 w-48 rounded bg-[var(--bg-elevated)]" />
-              <div className="h-4 w-44 rounded bg-[var(--bg-elevated)]" />
+              <div className="h-10 w-52 rounded bg-[var(--bg-elevated)]" />
+              <div className="h-12 w-full rounded bg-[var(--bg-elevated)]" />
             </div>
           ) : (
             <>
               <div>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs sm:text-sm font-medium text-[var(--text-secondary)]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[var(--text-secondary)]">
                     Saldo Tersedia
                   </span>
-                  <Badge tone="accent">Lokal</Badge>
+                  <span className="text-xs font-medium text-[var(--text-secondary)]">
+                    Buku kas lokal
+                  </span>
                 </div>
                 <div className="mt-2">
                   <MoneyText
@@ -193,38 +230,53 @@ export default function DashboardPage() {
                     variant="balance"
                     masked={isMasked}
                     size="hero"
+                    className="text-3xl sm:text-4xl font-bold tracking-tight"
                   />
                 </div>
+                {momNetCashflowDelta !== null && prevTrendPoint ? (
+                  <p className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                    <span>Selisih arus kas bersih vs {prevTrendPoint.label}:</span>
+                    <MoneyText
+                      amount={momNetCashflowDelta}
+                      variant={momNetCashflowDelta >= 0 ? 'income' : 'expense'}
+                      showSign
+                      masked={isMasked}
+                      size="sm"
+                      className="font-semibold"
+                    />
+                  </p>
+                ) : null}
               </div>
-              <div className="mt-4 pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                <span>
-                  Saldo Bersih:{' '}
+
+              <div className="mt-5 pt-3.5 border-t border-[var(--border-subtle)] grid grid-cols-2 gap-3 divide-x divide-[var(--border-subtle)] text-xs">
+                <div className="min-w-0">
+                  <span className="block text-[var(--text-secondary)]">Saldo Bersih</span>
                   <MoneyText
                     amount={summary?.netBalance ?? 0}
                     masked={isMasked}
                     size="sm"
-                    className="font-semibold text-[var(--text-primary)]"
+                    className="mt-0.5 block font-semibold text-[var(--text-primary)] truncate"
                   />
-                </span>
-                <span>
-                  Teralokasi:{' '}
+                </div>
+                <div className="pl-3 min-w-0">
+                  <span className="block text-[var(--text-secondary)]">Teralokasi</span>
                   <MoneyText
                     amount={summary?.totalAllocatedSavings ?? 0}
                     masked={isMasked}
                     size="sm"
-                    className="font-semibold text-[var(--accent-primary)]"
+                    className="mt-0.5 block font-semibold text-[var(--text-primary)] truncate"
                   />
-                </span>
+                </div>
               </div>
             </>
           )}
         </Card>
 
-        <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-6">
+        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
           <KpiSummaryCard
             title="Pemasukan"
             amount={summary?.monthlyIncome ?? 0}
-            subtitle={getMonthShortLabel(selectedMonth)}
+            subtitle={`Periode ${getMonthShortLabel(selectedMonth)}`}
             icon={ArrowDownLeft}
             tone="income"
             masked={isMasked}
@@ -233,88 +285,83 @@ export default function DashboardPage() {
           <KpiSummaryCard
             title="Pengeluaran"
             amount={summary?.monthlyExpense ?? 0}
-            subtitle={getMonthShortLabel(selectedMonth)}
+            subtitle={`Periode ${getMonthShortLabel(selectedMonth)}`}
             icon={ArrowUpRight}
             tone="expense"
             masked={isMasked}
             loading={loading}
           />
-          <div className="col-span-2 sm:col-span-1">
-            <KpiSummaryCard
-              title="Rasio Tabungan"
-              formattedValue={
-                summary?.savingsRatePct === null || summary?.savingsRatePct === undefined
-                  ? '—'
-                  : `${summary.savingsRatePct.toLocaleString('id-ID')}%`
-              }
-              subtitle={
-                summary?.savingsRatePct === null
-                  ? 'Belum ada pemasukan'
-                  : 'Dari pemasukan aktif'
-              }
-              icon={Percent}
-              tone={
-                summary?.savingsRatePct !== null && (summary?.savingsRatePct ?? 0) < 0
-                  ? 'warning'
-                  : 'accent'
-              }
-              loading={loading}
-            />
-          </div>
+          <KpiSummaryCard
+            title="Rasio Tabungan"
+            formattedValue={
+              summary?.savingsRatePct === null || summary?.savingsRatePct === undefined
+                ? '-'
+                : `${summary.savingsRatePct.toLocaleString('id-ID')}%`
+            }
+            subtitle={
+              summary?.savingsRatePct === null
+                ? 'Belum ada pemasukan'
+                : 'Dari pemasukan aktif'
+            }
+            icon={Percent}
+            tone={
+              summary?.savingsRatePct !== null && (summary?.savingsRatePct ?? 0) < 0
+                ? 'warning'
+                : 'accent'
+            }
+            loading={loading}
+          />
         </div>
       </div>
 
-      {/* Safe-to-Spend & Financial Health Score */}
+      {/* Safe-to-Spend & Financial Health Score (Calm Wealth-Management Ledger) */}
       {!loading && summary && !isEmptyState ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
           {/* Safe-to-Spend Card */}
-          <Card className="p-4 sm:p-5 flex flex-col justify-between gap-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-5 h-5" aria-hidden="true" />
-                </div>
+          <Card className="p-5 sm:p-6 flex flex-col justify-between gap-5">
+            <div className="space-y-4">
+              <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                  <h2 className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
                     Safe-to-Spend
                   </h2>
                   <p className="ui-desc text-xs text-[var(--text-secondary)] mt-0.5">
                     Saldo tersedia dikurangi jadwal tagihan berulang sisa bulan ini
                   </p>
                 </div>
+                <Badge tone={summary.safeToSpend.safeToSpend < 0 ? 'danger' : 'neutral'}>
+                  {summary.safeToSpend.remainingDaysInMonth > 0
+                    ? `${summary.safeToSpend.remainingDaysInMonth} hari tersisa`
+                    : 'Akhir periode'}
+                </Badge>
               </div>
-              <Badge tone={summary.safeToSpend.safeToSpend < 0 ? 'danger' : 'accent'}>
-                {summary.safeToSpend.remainingDaysInMonth > 0
-                  ? `${summary.safeToSpend.remainingDaysInMonth} hari lagi`
-                  : 'Akhir periode'}
-              </Badge>
+
+              <div className="flex flex-wrap items-baseline justify-between gap-3 pt-1">
+                <MoneyText
+                  amount={summary.safeToSpend.safeToSpend}
+                  variant={summary.safeToSpend.safeToSpend < 0 ? 'expense' : 'balance'}
+                  masked={isMasked}
+                  size="lg"
+                  className="text-2xl sm:text-3xl font-bold tracking-tight"
+                />
+                {summary.safeToSpend.dailyAllowance > 0 ? (
+                  <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+                    Batas harian:{' '}
+                    <MoneyText
+                      amount={summary.safeToSpend.dailyAllowance}
+                      masked={isMasked}
+                      size="sm"
+                      className="font-semibold text-[var(--text-primary)]"
+                    />
+                    /hari
+                  </span>
+                ) : null}
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <MoneyText
-                amount={summary.safeToSpend.safeToSpend}
-                variant={summary.safeToSpend.safeToSpend < 0 ? 'expense' : 'balance'}
-                masked={isMasked}
-                size="lg"
-                className="text-2xl font-bold"
-              />
-              {summary.safeToSpend.dailyAllowance > 0 ? (
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)] tabular-nums">
-                  Batas harian:{' '}
-                  <MoneyText
-                    amount={summary.safeToSpend.dailyAllowance}
-                    masked={isMasked}
-                    size="sm"
-                    className="font-bold text-[var(--accent-primary)]"
-                  />
-                  /hari
-                </span>
-              ) : null}
-            </div>
-
-            <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+            <div className="pt-3.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
               <span className="inline-flex items-center gap-1.5">
-                <CalendarClock className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-hidden="true" />
+                <CalendarClock className="w-3.5 h-3.5 text-[var(--status-warning)] shrink-0" aria-hidden="true" />
                 <span>Tagihan tersisa ({summary.safeToSpend.upcomingBillsCount}):</span>
                 <MoneyText
                   amount={summary.safeToSpend.upcomingBillsTotal}
@@ -326,33 +373,28 @@ export default function DashboardPage() {
               </span>
               <Link
                 href="/app/calendar"
-                className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                className="text-xs font-semibold text-[var(--accent-primary)] hover:underline whitespace-nowrap shrink-0"
               >
-                Lihat Kalender <ArrowRight className="w-3 h-3" />
+                Lihat Kalender
               </Link>
             </div>
           </Card>
 
           {/* Financial Health Score Card */}
-          <Card className="p-4 sm:p-5 flex flex-col justify-between gap-4">
+          <Card className="p-5 sm:p-6 flex flex-col justify-between gap-4">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-                  <HeartPulse className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                    Skor Kesehatan Keuangan
-                  </h2>
-                  <p className="ui-desc text-xs text-[var(--text-secondary)] mt-0.5">
-                    {summary.financialHealth.summary}
-                  </p>
-                </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
+                  Skor Kesehatan Keuangan
+                </h2>
+                <p className="ui-desc text-xs text-[var(--text-secondary)] mt-0.5">
+                  {summary.financialHealth.summary}
+                </p>
               </div>
 
               {summary.financialHealth.overallScore !== null ? (
                 <div className="text-right shrink-0">
-                  <p className="text-xl font-bold tabular-nums text-[var(--text-primary)]">
+                  <p className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums text-[var(--text-primary)]">
                     {summary.financialHealth.overallScore}
                     <span className="text-xs font-normal text-[var(--text-secondary)]"> / 100</span>
                   </p>
@@ -376,27 +418,34 @@ export default function DashboardPage() {
             </div>
 
             {summary.financialHealth.pillars.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div className="space-y-2.5 pt-3 border-t border-[var(--border-subtle)]">
                 {summary.financialHealth.pillars.map((pillar) => (
                   <div
                     key={pillar.key}
-                    className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-2.5 space-y-1.5"
+                    className="space-y-1"
                     title={`${pillar.detail} (Bobot ${pillar.weightPct}%)`}
                   >
-                    <div className="flex items-center justify-between gap-1 text-xs">
-                      <span className="font-medium text-[var(--text-secondary)] truncate">
-                        {pillar.label}
-                      </span>
-                      <span className="font-bold tabular-nums text-[var(--text-primary)] shrink-0">
-                        {pillar.score}
-                        <span className="text-[10px] font-normal text-[var(--text-muted)] ml-0.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-[var(--text-primary)] truncate">
+                        {pillar.label}{' '}
+                        <span className="font-normal text-[var(--text-secondary)]">
                           ({pillar.weightPct}%)
                         </span>
                       </span>
+                      <span className="font-semibold tabular-nums text-[var(--text-primary)] shrink-0">
+                        {pillar.score}/100
+                      </span>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+                    <div
+                      role="progressbar"
+                      aria-label={`${pillar.label}: ${pillar.score} dari 100`}
+                      aria-valuenow={pillar.score}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      className="h-1.5 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden"
+                    >
                       <div
-                        className="h-full rounded-full bg-[var(--accent-primary)] transition-all"
+                        className="h-full rounded-full bg-[var(--accent-graphic)] transition-all"
                         style={{ width: `${pillar.score}%` }}
                       />
                     </div>
@@ -405,7 +454,7 @@ export default function DashboardPage() {
               </div>
             ) : null}
 
-            <p className="ui-desc text-[11px] text-[var(--text-muted)]">
+            <p className="ui-desc text-xs text-[var(--text-secondary)]">
               {summary.financialHealth.formulaNote}
             </p>
           </Card>
@@ -424,9 +473,9 @@ export default function DashboardPage() {
             </div>
             <Link
               href="/app/accounts"
-              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline whitespace-nowrap shrink-0"
             >
-              Kelola &amp; Transfer <ArrowRight className="w-3.5 h-3.5" />
+              Kelola &amp; Transfer
             </Link>
           </CardHeader>
           <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-1 -mx-1 px-1 sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible">
@@ -434,12 +483,12 @@ export default function DashboardPage() {
               <Link
                 key={acc.id}
                 href={`/app/accounts/${acc.id}`}
-                className="group min-w-[205px] shrink-0 snap-start sm:min-w-0 flex items-center gap-3 p-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/60 transition-colors"
+                className="group min-w-[205px] shrink-0 snap-start sm:min-w-0 flex items-center gap-3 p-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--border-control)] transition-colors"
               >
                 <div
-                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                  className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
                   style={{
-                    backgroundColor: `${acc.color}20`,
+                    backgroundColor: `${acc.color}18`,
                     color: acc.color,
                   }}
                 >
@@ -461,7 +510,7 @@ export default function DashboardPage() {
                   />
                 </div>
                 <ChevronRight
-                  className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--accent-primary)] group-hover:translate-x-0.5 transition-all shrink-0"
+                  className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--text-primary)] transition-colors shrink-0"
                   aria-hidden="true"
                 />
               </Link>
@@ -475,7 +524,7 @@ export default function DashboardPage() {
         <div className="space-y-3">
           <EmptyState
             icon={Wallet}
-            title="Mulai Catat Keuanganmu — 100% Lokal & Privat"
+            title="Mulai Catat Keuanganmu secara Lokal & Privat"
             description="Belum ada transaksi tercatat. Tambahkan pemasukan atau pengeluaran pertama Anda, atau pulihkan data dari berkas Backup JSON."
             actionLabel="+ Catat Transaksi Pertama"
             onAction={() => {
@@ -486,11 +535,12 @@ export default function DashboardPage() {
               window.location.href = '/app/settings/backup';
             }}
           />
-          <Card className="bg-[var(--brand-subtle)] border-[var(--brand-soft)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <Card className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[var(--bg-surface)] border border-[var(--brand-soft)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-                <Sparkles className="w-5 h-5" aria-hidden="true" />
-              </div>
+              <Database
+                className="w-5 h-5 text-[var(--text-secondary)] shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
               <div>
                 <p className="text-sm font-semibold text-[var(--text-primary)]">
                   Ingin langsung coba fitur Finora dengan data contoh?
@@ -501,12 +551,12 @@ export default function DashboardPage() {
               </div>
             </div>
             <Button
-              variant="outline"
+              variant="secondary"
               onClick={() => void handleLoadDemo()}
               disabled={loadingDemo}
-              className="shrink-0 bg-[var(--bg-surface)]"
+              className="shrink-0"
             >
-              <Sparkles className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
+              <Database className="w-4 h-4" aria-hidden="true" />
               {loadingDemo ? 'Memuat...' : 'Muat Data Contoh (Demo)'}
             </Button>
           </Card>
@@ -533,9 +583,9 @@ export default function DashboardPage() {
             </div>
             <Link
               href="/app/budgets"
-              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline whitespace-nowrap shrink-0"
             >
-              Kelola <ArrowRight className="w-3.5 h-3.5" />
+              Kelola
             </Link>
           </CardHeader>
 
@@ -551,8 +601,8 @@ export default function DashboardPage() {
               ))}
             </div>
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center text-center py-8 px-3 rounded-xl border border-dashed border-[var(--border-subtle)]">
-              <AlertTriangle className="w-7 h-7 text-[var(--text-muted)] mb-2" aria-hidden="true" />
+            <div className="flex-1 flex flex-col items-center justify-center text-center py-8 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/50">
+              <AlertTriangle className="w-6 h-6 text-[var(--text-secondary)] mb-2" aria-hidden="true" />
               <p className="text-sm text-[var(--text-secondary)]">
                 Belum ada anggaran ditetapkan untuk {formatIndonesianMonth(selectedMonth)}.
               </p>
@@ -574,14 +624,14 @@ export default function DashboardPage() {
             <div>
               <CardTitle>5 Transaksi Terbaru</CardTitle>
               <p className="ui-desc text-xs text-[var(--text-secondary)] mt-0.5">
-                Aktivitas pemasukan & pengeluaran terakhir
+                Aktivitas pemasukan &amp; pengeluaran terakhir
               </p>
             </div>
             <Link
               href="/app/transactions"
-              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline whitespace-nowrap shrink-0"
             >
-              Lihat Semua <ArrowRight className="w-3.5 h-3.5" />
+              Lihat Semua
             </Link>
           </CardHeader>
 
@@ -641,9 +691,9 @@ export default function DashboardPage() {
             </div>
             <Link
               href="/app/goals"
-              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              className="text-xs font-semibold text-[var(--accent-primary)] hover:underline whitespace-nowrap shrink-0"
             >
-              Kelola Target <ArrowRight className="w-3.5 h-3.5" />
+              Kelola Target
             </Link>
           </CardHeader>
 
@@ -690,8 +740,8 @@ export default function DashboardPage() {
               ))}
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center text-center py-8 px-3 rounded-xl border border-dashed border-[var(--border-subtle)]">
-              <PiggyBank className="w-7 h-7 text-[var(--text-muted)] mb-2" aria-hidden="true" />
+            <div className="flex flex-col items-center justify-center text-center py-8 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/50">
+              <PiggyBank className="w-6 h-6 text-[var(--text-secondary)] mb-2" aria-hidden="true" />
               <p className="text-sm text-[var(--text-secondary)]">
                 Belum ada target tabungan aktif.
               </p>

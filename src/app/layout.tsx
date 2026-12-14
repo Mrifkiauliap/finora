@@ -9,7 +9,7 @@ const SITE_URL = APP_CONFIG.siteUrl;
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'Finora — Your Money, Your Control',
+    default: 'Finora: Your Money, Your Control',
     template: '%s | Finora',
   },
   description:
@@ -27,21 +27,21 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'id_ID',
     siteName: 'Finora',
-    title: 'Finora — Your Money, Your Control',
+    title: 'Finora: Your Money, Your Control',
     description:
-      'Catat transaksi, atur anggaran, dan pantau target tabungan dengan tenang—tanpa daftar, tanpa akun, dan data tersimpan langsung di perangkat Anda.',
+      'Catat transaksi, atur anggaran, dan pantau target tabungan dengan tenang: tanpa daftar, tanpa akun, dan data tersimpan langsung di perangkat Anda.',
     images: [
       {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'Finora — Pengelola Keuangan Pribadi',
+        alt: 'Finora: Pengelola Keuangan Pribadi',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Finora — Your Money, Your Control',
+    title: 'Finora: Your Money, Your Control',
     description:
       'Catat transaksi, atur anggaran, dan pantau target tabungan langsung di perangkat Anda.',
     images: ['/og-image.png'],

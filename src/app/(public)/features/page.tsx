@@ -1,182 +1,280 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import {
-  ArrowUpRight,
-  BarChart3,
-  DatabaseBackup,
-  FileSpreadsheet,
-  HandCoins,
-  Lock,
-  PieChart,
-  Repeat,
-  Search,
-  Tags,
-  Target,
-  TrendingUp,
-  Wallet,
-  WifiOff,
-} from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 
 export const metadata: Metadata = {
   title: 'Fitur Lengkap',
   description:
-    'Kenali seluruh fitur Finora: Multi-Akun & rekonsiliasi saldo, Safe-to-Spend, Forecast 7/30/90 hari, Utang & Piutang, Impor CSV, Aksi Massal, Pencarian Global Ctrl+K, Tinjauan Bulanan, serta Backup terenkripsi AES-256-GCM.',
+    'Rincian seluruh modul Finora: Multi-Akun & rekonsiliasi saldo, Safe-to-Spend, Skor Kesehatan 5 Pilar, Forecast 7/30/90 hari, Utang & Piutang, Impor CSV, Pencarian Global Ctrl+K, serta Backup AES-256-GCM.',
   alternates: { canonical: '/features' },
   openGraph: {
     title: 'Fitur Lengkap Finora',
     description:
-      'Semua fitur pengelolaan keuangan pribadi yang rapi, cepat, dan menjaga penuh privasi Anda.',
+      'Direktori modul pengelolaan keuangan pribadi berbasis penyimpanan lokal di perangkat Anda.',
     url: '/features',
   },
 };
 
-const FEATURE_MODULES = [
+interface LedgerFeatureModule {
+  code: string;
+  routeHint: string;
+  title: string;
+  summary: string;
+  specs: readonly string[];
+}
+
+interface LedgerFeatureGroup {
+  id: string;
+  index: string;
+  heading: string;
+  brief: string;
+  modules: readonly LedgerFeatureModule[];
+}
+
+const FEATURE_GROUPS: readonly LedgerFeatureGroup[] = [
   {
-    icon: Wallet,
-    badge: 'Inti',
-    title: 'Multi-Akun, Rekonsiliasi & Admin Fee',
-    points: [
-      'Kelola saldo terpisah untuk Bank (BSI, Bank Jago, BCA, dll.), E-Wallet (GoPay, Dana), Tunai, dan Investasi lengkap dengan riwayat per akun.',
-      'Transfer saldo antar-akun dan pencatatan biaya admin transfer otomatis tanpa merusak laporan pengeluaran inti.',
-      'Sesuaikan Saldo (rekonsiliasi) serta keypad kalkulator nominal (+, −, ×, ÷, 000) langsung saat mencatat transaksi.',
+    id: 'pencatatan-kas',
+    index: '01',
+    heading: 'Pencatatan & Kas Harian',
+    brief:
+      'Fondasi buku kas untuk mencatat saldo lintas rekening, merapikan mutasi dalam jumlah banyak, dan mengotomatiskan jadwal pembayaran rutin.',
+    modules: [
+      {
+        code: '01.1',
+        routeHint: '/app/accounts',
+        title: 'Multi-Akun, Transfer Antar-Rekening & Rekonsiliasi',
+        summary:
+          'Pisahkan saldo rekening Bank (BCA, BSI, Bank Jago, Mandiri), E-Wallet (GoPay, Dana), Tunai, hingga Investasi beserta riwayat mutasi masing-masing.',
+        specs: [
+          'Transfer saldo antar-akun dengan pencatatan biaya admin terpisah agar total pengeluaran inti tetap akurat.',
+          'Fitur Sesuaikan Saldo (rekonsiliasi) saat saldo nyata di dompet berbeda dengan catatan.',
+          'Keypad kalkulator nominal (+, -, x, /, 000) langsung pada formulir transaksi.',
+        ],
+      },
+      {
+        code: '01.2',
+        routeHint: '/app/transactions · Ctrl+K',
+        title: 'Pencarian Global, Aksi Massal & Impor Mutasi CSV',
+        summary:
+          'Kelola ratusan baris transaksi secara cepat dari papan ketik maupun layar sentuh tanpa berpindah banyak halaman.',
+        specs: [
+          'Pintasan Ctrl+K (atau Cmd+K) mencari transaksi, akun, target tabungan, dan catatan utang seketika.',
+          'Aksi massal untuk menghapus, memindahkan akun, atau mengubah kategori banyak transaksi sekaligus.',
+          'Impor berkas CSV mutasi bank/e-wallet dengan deteksi pemisah otomatis dan pencegah duplikat.',
+        ],
+      },
+      {
+        code: '01.3',
+        routeHint: '/app/recurring',
+        title: 'Tagihan Berulang & Deteksi Kenaikan Biaya',
+        summary:
+          'Jadwalkan pemasukan gaji, uang kos, atau langganan harian, mingguan, bulanan, maupun tahunan secara lokal.',
+        specs: [
+          'Penyesuaian otomatis tanggal akhir bulan (end-of-month clamping) agar jadwal tanggal 31 tidak meleset.',
+          'Pengingat tagihan jatuh tempo dalam 3 hari atau terlewat, beserta penanda lonjakan biaya >= 25%.',
+          'Tombol Bayar Sekarang mencatat transaksi sekaligus memajukan tanggal eksekusi berikutnya secara atomik.',
+        ],
+      },
     ],
   },
   {
-    icon: Search,
-    badge: 'Produktivitas',
-    title: 'Aksi Massal, Impor CSV & Pencarian Global',
-    points: [
-      'Tekan Ctrl+K (atau Cmd+K) untuk mencari transaksi, akun, target, hingga catatan utang secara instan.',
-      'Pilih banyak transaksi sekaligus untuk hapus massal, pindah akun, atau ubah kategori dalam satu langkah.',
-      'Impor mutasi bank/e-wallet dari berkas CSV lengkap dengan deteksi pemisah otomatis dan pencegah duplikat.',
+    id: 'wawasan-proyeksi',
+    index: '02',
+    heading: 'Wawasan, Anggaran & Proyeksi',
+    brief:
+      'Alat ukur deterministik untuk membedakan uang bebas belanja dari tabungan terikat, mengevaluasi pola konsumsi, dan memproyeksikan kas ke depan.',
+    modules: [
+      {
+        code: '02.1',
+        routeHint: '/app · /app/forecast',
+        title: 'Safe-to-Spend, Skor Kesehatan 5 Pilar & Forecast',
+        summary:
+          'Ketahui batas belanja aman sisa bulan berjalan dan uji ketahanan saldo sebelum mengambil keputusan pengeluaran besar.',
+        specs: [
+          'Safe-to-Spend mengurangi Saldo Tersedia dengan tagihan rutin sisa bulan aktif lalu membaginya per hari.',
+          'Skor Kesehatan Keuangan 5 pilar transparan: Arus Kas (25%), Tabungan 50/30/20 (20%), Dana Darurat (20%), Beban Utang (20%), dan Anggaran (15%).',
+          'Proyeksi saldo 7, 30, dan 90 hari ke depan dilengkapi simulator skenario what-if di halaman Forecast.',
+        ],
+      },
+      {
+        code: '02.2',
+        routeHint: '/app/budgets · /app/review',
+        title: 'Anggaran Bulanan, Analitik Sankey & Laporan A4',
+        summary:
+          'Tetapkan batas belanja per kategori dan tinjau ringkasan eksekutif setiap akhir bulan.',
+        specs: [
+          'Ambang peringatan anggaran fleksibel (50% sampai 95%) dengan status Aman, Waspada, dan Melebihi Batas.',
+          'Diagram alur kas Sankey, Kalender Heatmap pengeluaran harian, serta halaman Tinjauan Bulanan perbandingan bulan lalu.',
+          'Cetak laporan rapi ukuran A4/PDF atau ekspor tabel CSV yang telah disanitasi dari formula injection.',
+        ],
+      },
+      {
+        code: '02.3',
+        routeHint: '/app/goals · /app/debts',
+        title: 'Target Tabungan Anti-Double-Counting & Utang/Piutang',
+        summary:
+          'Sisihkan dana tujuan masa depan dan catat kewajiban cicilan tanpa mencampurnya sebagai biaya konsumsi.',
+        specs: [
+          'Setoran maupun penarikan Target Keuangan tercatat pada alokasi khusus sehingga Saldo Bersih dan Saldo Tersedia selalu konsisten.',
+          'Pencatatan Utang (kewajiban bayar) dan Piutang (tagihan masuk) lengkap dengan riwayat pembayaran bertahap.',
+          'Pengelolaan kategori fleksibel dengan pengarsipan aman dan pemindahan transaksi lama sebelum kategori dihapus.',
+        ],
+      },
     ],
   },
   {
-    icon: TrendingUp,
-    badge: 'Wawasan',
-    title: 'Safe-to-Spend, Analitik & Forecast',
-    points: [
-      'Hitung dana aman dibelanjakan (Safe-to-Spend) dan Skor Kesehatan Finansial 3 pilar yang transparan di Dashboard.',
-      'Proyeksi saldo 7, 30, dan 90 hari beserta simulator skenario what-if di menu Forecast.',
-      'Diagram Sankey, perbandingan Pemasukan vs Pengeluaran, dan Kalender Heatmap pengeluaran harian.',
+    id: 'privasi-portabilitas',
+    index: '03',
+    heading: 'Privasi, Keamanan & Portabilitas',
+    brief:
+      'Kendali penuh atas penyimpanan lokal, pengamanan akses di perangkat bersama, dan kebebasan membawa maupun menyinkronkan data tanpa akun cloud.',
+    modules: [
+      {
+        code: '03.1',
+        routeHint: '/app/settings',
+        title: 'Kunci PIN Lokal, Penyamaran Saldo & Integritas Data',
+        summary:
+          'Perlindungan praktis saat membuka buku kas di ruang publik atau pada komputer yang dipakai bersama.',
+        specs: [
+          'Kunci PIN lokal 4-6 digit dengan penguncian otomatis setelah aplikasi tidak disentuh (idle).',
+          'Tombol mata di bilah atas menyamarkan seluruh angka nominal menjadi tanda bintang dalam satu ketukan.',
+          'Pemeriksa integritas database otomatis memverifikasi konsistensi referensi akun, kategori, target, dan utang.',
+        ],
+      },
+      {
+        code: '03.2',
+        routeHint: '/app/settings/backup · /app/sync',
+        title: 'Cadangan JSON AES-256-GCM & Sinkronisasi P2P',
+        summary:
+          'Pindahkan atau satukan buku kas antar ponsel dan laptop secara langsung tanpa menitipkan berkas ke server pihak ketiga.',
+        specs: [
+          'Unduh cadangan JSON terverifikasi checksum SHA-256, dengan opsi enkripsi kata sandi AES-256-GCM (.enc.json).',
+          'Sync P2P menghubungkan browser ponsel dan laptop langsung lewat QR Code WebRTC terenkripsi.',
+          'Pratinjau isi cadangan sebelum memilih mode Gabungkan (Merge) atau Ganti Seluruhnya (Replace All).',
+        ],
+      },
+      {
+        code: '03.3',
+        routeHint: 'PWA · IndexedDB',
+        title: 'Arsitektur Offline-First Tanpa Pelacakan',
+        summary:
+          'Dirancang bekerja mandiri di dalam browser modern dengan pemisahan ketat antara aset statis dan data finansial.',
+        specs: [
+          'Dapat dipasang ke layar utama ponsel maupun desktop layaknya aplikasi bawaan dan tetap jalan tanpa internet.',
+          'Service Worker tidak pernah menyimpan data transaksi atau cadangan di dalam CacheStorage.',
+          'Kalibrasi kontras warna terpisah untuk Mode Terang dan Mode Gelap agar nyaman dibaca lama.',
+        ],
+      },
     ],
   },
-  {
-    icon: PieChart,
-    badge: 'Kontrol',
-    title: 'Anggaran Bulanan & Tinjauan Eksekutif',
-    points: [
-      'Atur batas pengeluaran per kategori tiap bulan beserta ambang pengingat Aman, Waspada, dan Melebihi Batas.',
-      'Halaman Tinjauan Bulanan (/app/review) merangkum perbandingan bulan lalu (MoM), top 3 pengeluaran, dan hari terboros.',
-      'Cetak Laporan A4 / Tinjauan Bulanan menjadi PDF rapi atau ekspor data ke CSV aman formula-injection.',
-    ],
-  },
-  {
-    icon: Repeat,
-    badge: 'Otomatisasi',
-    title: 'Tagihan Berulang & Deteksi Anomali',
-    points: [
-      'Atur jadwal pemasukan gaji, kos, atau langganan harian, mingguan, bulanan, maupun tahunan dengan end-of-month clamping.',
-      'Deteksi otomatis tagihan yang jatuh tempo dalam 3 hari atau terlewat, serta lonjakan biaya tagihan >= 25%.',
-      'Aksi Bayar Sekarang memperbarui pencatatan dan menggeser jadwal berikutnya secara atomik.',
-    ],
-  },
-  {
-    icon: HandCoins,
-    badge: 'Perencanaan',
-    title: 'Target Tabungan & Utang/Piutang',
-    points: [
-      'Earmark setoran Target Keuangan terpisah dari pengeluaran agar Saldo Bersih dan Saldo Tersedia selalu akurat.',
-      'Kelola daftar Utang (kewajiban) dan Piutang (tagihan) lengkap dengan cicilan bertahap dan jatuh tempo.',
-      'Kategori fleksibel dengan fitur arsip dan migrasi aman tanpa menghapus riwayat lama.',
-    ],
-  },
-  {
-    icon: Lock,
-    badge: 'Keamanan',
-    title: 'Kunci PIN Lokal & Integritas Data',
-    points: [
-      'Lindungi akses aplikasi di perangkat bersama memakai Kunci PIN Lokal 4–6 digit dengan auto-lock saat idle.',
-      'Mode Privasi Layar satu klik menyembunyikan seluruh nominal saldo saat berada di tempat umum.',
-      'Pemeriksaan & Perbaikan Otomatis Integritas Data menjaga konsistensi referensi akun, target, dan utang.',
-    ],
-  },
-  {
-    icon: DatabaseBackup,
-    badge: 'Portabilitas',
-    title: 'Backup AES-256-GCM & Sync P2P',
-    points: [
-      'Unduh cadangan JSON terverifikasi SHA-256 dengan opsi enkripsi kata sandi AES-256-GCM (.enc.json).',
-      'Sinkronkan data langsung antar browser HP dan laptop via QR Code / WebRTC terenkripsi tanpa server cloud.',
-      'Pratinjau isi cadangan terlebih dahulu sebelum memilih mode Merge (Gabungkan) atau Replace All.',
-    ],
-  },
-  {
-    icon: WifiOff,
-    badge: 'PWA',
-    title: 'Offline-First, Cepat & Tanpa Pelacakan',
-    points: [
-      'Pasang di layar utama ponsel atau desktop layaknya aplikasi mandiri dan tetap berjalan penuh tanpa koneksi internet.',
-      'Seluruh perhitungan berlangsung lokal di IndexedDB browser Anda dengan 0 tracker dan 0 akun cloud.',
-      'Mendukung mode gelap/terang ramah mata dengan kontras teks tinggi di setiap komponen.',
-    ],
-  },
-] as const;
+];
 
 export default function FeaturesPage() {
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-12">
-      <div className="max-w-3xl space-y-4">
-        <span className="inline-block px-3 py-1 rounded-full bg-[var(--brand-subtle)] border border-[var(--brand-soft)] text-[var(--accent-primary)] text-xs font-semibold">
-          Fitur Produk Finora
-        </span>
-        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
-          Semua yang Anda butuhkan untuk mengelola keuangan pribadi secara{' '}
-          <span className="text-[var(--accent-primary)]">
-            akurat dan privat
-          </span>
-        </h1>
-        <p className="text-base text-[var(--text-secondary)] leading-relaxed">
-          Setiap fitur Finora dirancang agar ringan dipakai di ponsel maupun laptop, jelas dalam perhitungan Rupiah, dan sepenuhnya menjadi milik Anda.
-        </p>
-        <div className="pt-2">
-          <Link
-            href="/app"
-            className="inline-flex items-center gap-2 h-11 px-6 rounded-full bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm transition-colors shadow-xs"
-          >
-            <span>Open My Finance</span>
-            <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-          </Link>
-        </div>
-      </div>
+    <div>
+      {/* Page Header */}
+      <section className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-6">
+          <div className="max-w-3xl space-y-4">
+            <p className="text-xs font-mono text-[var(--text-secondary)]">
+              Finora · Direktori Modul &amp; Spesifikasi
+            </p>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight text-[var(--text-primary)]">
+              Seluruh modul pencatatan, proyeksi, dan cadangan lokal dalam satu ruang kerja.
+            </h1>
+            <p className="text-base leading-relaxed text-[var(--text-secondary)]">
+              Setiap fitur Finora beroperasi langsung di perangkat Anda dengan perhitungan Rupiah
+              integer bulat, tanpa registrasi akun, dan siap dipakai di ponsel maupun desktop.
+            </p>
+          </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {FEATURE_MODULES.map((mod) => {
-          const Icon = mod.icon;
-          return (
-            <section
-              key={mod.title}
-              className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-6 flex flex-col gap-4 shadow-[var(--card-shadow)]"
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
+            <nav
+              aria-label="Navigasi kelompok fitur"
+              className="flex flex-wrap items-center gap-2 text-xs sm:text-sm"
             >
-              <div className="flex items-center justify-between">
-                <div className="w-10 h-10 rounded-xl bg-[var(--brand-subtle)] border border-[var(--brand-soft)] text-[var(--accent-primary)] flex items-center justify-center">
-                  <Icon className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
-                  {mod.badge}
-                </span>
-              </div>
-              <h2 className="text-lg font-semibold text-[var(--text-primary)]">{mod.title}</h2>
-              <ul className="space-y-2 text-sm text-[var(--text-secondary)]">
-                {mod.points.map((pt) => (
-                  <li key={pt} className="leading-relaxed">
-                    • {pt}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+              {FEATURE_GROUPS.map((group) => (
+                <a
+                  key={group.id}
+                  href={`#${group.id}`}
+                  className="inline-flex items-center gap-2 min-h-11 px-3.5 rounded-[10px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-control)] font-medium transition-colors"
+                >
+                  <span className="font-mono text-xs tabular-nums text-[var(--accent-primary)] font-semibold">
+                    {group.index}
+                  </span>
+                  <span>{group.heading}</span>
+                </a>
+              ))}
+            </nav>
+
+            <Link
+              href="/app"
+              className="inline-flex items-center gap-2 min-h-11 px-5 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm transition-colors shrink-0"
+            >
+              <span>Open My Finance</span>
+              <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Grouped Asymmetric Ledger Sections */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 divide-y divide-[var(--border-subtle)]">
+        {FEATURE_GROUPS.map((group) => (
+          <section
+            key={group.id}
+            id={group.id}
+            className="py-14 sm:py-20 scroll-mt-20 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start"
+          >
+            <div className="lg:col-span-4 space-y-3 lg:sticky lg:top-24">
+              <p className="font-mono text-xs font-semibold tabular-nums text-[var(--accent-primary)]">
+                Kelompok {group.index}
+              </p>
+              <h2 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                {group.heading}
+              </h2>
+              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{group.brief}</p>
+            </div>
+
+            <div className="lg:col-span-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)] overflow-hidden">
+              {group.modules.map((mod) => (
+                <article key={mod.code} className="p-6 sm:p-7 space-y-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="flex items-baseline gap-3">
+                      <span className="font-mono text-xs font-semibold tabular-nums text-[var(--accent-primary)]">
+                        {mod.code}
+                      </span>
+                      <h3 className="text-lg font-semibold text-[var(--text-primary)]">
+                        {mod.title}
+                      </h3>
+                    </div>
+                    <span className="font-mono text-xs text-[var(--text-secondary)]">
+                      {mod.routeHint}
+                    </span>
+                  </div>
+
+                  <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                    {mod.summary}
+                  </p>
+
+                  <ul className="space-y-2 pt-2 border-t border-[var(--border-subtle)] text-sm text-[var(--text-secondary)]">
+                    {mod.specs.map((spec) => (
+                      <li key={spec} className="flex items-baseline gap-2.5 leading-relaxed">
+                        <span
+                          aria-hidden="true"
+                          className="font-mono text-xs text-[var(--accent-primary)] shrink-0"
+                        >
+                          +
+                        </span>
+                        <span>{spec}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
     </div>
   );

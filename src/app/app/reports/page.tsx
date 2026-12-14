@@ -252,7 +252,7 @@ export default function ReportsPage() {
           <FinoraLogo size={40} className="rounded-xl" />
           <div>
             <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-700">
-              {APP_CONFIG.name} — {APP_CONFIG.tagline}
+              {APP_CONFIG.name}: {APP_CONFIG.tagline}
             </p>
             <h1 className="text-xl font-bold text-slate-900 leading-tight">
               LAPORAN KEUANGAN PRIBADI
@@ -323,7 +323,7 @@ export default function ReportsPage() {
               <p className="text-xs text-[var(--text-secondary)]">Rasio Tabungan</p>
               <p className="text-lg font-semibold tabular-nums mt-1 text-[var(--text-primary)]">
                 {computedSavingsRate === null
-                  ? '—'
+                  ? '-'
                   : `${computedSavingsRate.toLocaleString('id-ID')}%`}
               </p>
             </Card>
@@ -511,7 +511,7 @@ export default function ReportsPage() {
                         {PAYMENT_METHOD_LABELS[tx.paymentMethod]}
                       </td>
                       <td className="py-2.5 px-2.5 max-w-xs truncate print:max-w-none print:whitespace-normal text-[var(--text-secondary)]">
-                        {tx.note || '—'}
+                        {tx.note || '-'}
                       </td>
                       <td className="py-2.5 px-2.5 whitespace-nowrap text-right font-semibold">
                         <MoneyText
@@ -547,7 +547,7 @@ export default function ReportsPage() {
           {/* Print Footer */}
           <div className="hidden print:flex items-center justify-between pt-3 mt-4 border-t border-slate-300 text-[10px] text-slate-500">
             <span>
-              Dokumen dihasilkan secara lokal oleh {APP_CONFIG.name} v{APP_CONFIG.version} — 100% Lokal &amp; Privat
+              Dokumen dihasilkan secara lokal oleh {APP_CONFIG.name} v{APP_CONFIG.version} (100% Lokal &amp; Privat)
             </span>
             <span>Dicetak pada {generatedToday}</span>
           </div>

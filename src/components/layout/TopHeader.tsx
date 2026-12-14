@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Eye, EyeOff, Lock, Moon, Plus, Search, Sun } from 'lucide-react';
+import { Eye, EyeOff, Keyboard, Lock, Moon, Plus, Search, Sun } from 'lucide-react';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { FinoraLogo } from '@/components/shared/FinoraLogo';
 import { Button } from '@/components/ui/Button';
@@ -30,7 +30,13 @@ const PAGE_TITLES: Record<string, string> = {
   '/app/settings/backup': 'Backup & Restore',
 };
 
-export function TopHeader({ onOpenCommand }: { onOpenCommand?: () => void }) {
+export function TopHeader({
+  onOpenCommand,
+  onOpenShortcuts,
+}: {
+  onOpenCommand?: () => void;
+  onOpenShortcuts?: () => void;
+}) {
   const pathname = usePathname();
   const {
     resolvedTheme,
@@ -63,8 +69,16 @@ export function TopHeader({ onOpenCommand }: { onOpenCommand?: () => void }) {
     void setThemePreference(resolvedTheme === 'dark' ? 'light' : 'dark');
   };
 
+  const handleOpenShortcuts = () => {
+    if (onOpenShortcuts) {
+      onOpenShortcuts();
+      return;
+    }
+    window.dispatchEvent(new CustomEvent('finora:open-shortcuts'));
+  };
+
   return (
-    <header className="no-print sticky top-0 z-20 h-14 sm:h-16 bg-[var(--bg-canvas)]/85 backdrop-blur-md border-b border-[var(--border-subtle)] px-4 sm:px-6 flex items-center justify-between gap-3">
+    <header className="no-print sticky top-0 z-20 h-14 sm:h-16 bg-[var(--bg-canvas)] border-b border-[var(--border-subtle)] px-4 sm:px-6 flex items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
         <Link
           href="/"
@@ -73,17 +87,17 @@ export function TopHeader({ onOpenCommand }: { onOpenCommand?: () => void }) {
         >
           <FinoraLogo size={32} className="rounded-lg" />
         </Link>
-        <h1 className="text-lg sm:text-xl font-bold text-[var(--text-primary)] truncate">
+        <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)] truncate">
           {pageTitle}
         </h1>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 sm:gap-2">
         <button
           type="button"
           onClick={() => onOpenCommand?.()}
           aria-label="Cari perintah atau fitur Finora"
-          className="hidden sm:inline-flex items-center h-9 px-3 rounded-[10px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-control)] gap-2.5 transition-colors cursor-pointer"
+          className="hidden sm:inline-flex items-center h-9 px-3 rounded-[10px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-control)] gap-2.5 transition-colors"
         >
           <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>Cari perintah...</span>
@@ -100,7 +114,18 @@ export function TopHeader({ onOpenCommand }: { onOpenCommand?: () => void }) {
           title="Cari perintah"
           onClick={() => onOpenCommand?.()}
         >
-          <Search className="w-4 h-4" />
+          <Search className="w-4 h-4" aria-hidden="true" />
+        </Button>
+
+        <Button
+          variant="ghost"
+          size="icon"
+          className="hidden lg:inline-flex"
+          aria-label="Panduan pintasan keyboard"
+          title="Panduan pintasan (?)"
+          onClick={handleOpenShortcuts}
+        >
+          <Keyboard className="w-4 h-4" aria-hidden="true" />
         </Button>
 
         {isPinLockEnabled ? (
@@ -111,7 +136,7 @@ export function TopHeader({ onOpenCommand }: { onOpenCommand?: () => void }) {
             title="Kunci Aplikasi (PIN)"
             onClick={lockAppNow}
           >
-            <Lock className="w-4 h-4" />
+            <Lock className="w-4 h-4" aria-hidden="true" />
           </Button>
         ) : null}
 
@@ -123,7 +148,11 @@ export function TopHeader({ onOpenCommand }: { onOpenCommand?: () => void }) {
           title={isMasked ? 'Tampilkan nominal' : 'Sembunyikan nominal'}
           onClick={() => void togglePrivacyMask()}
         >
-          {isMasked ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          {isMasked ? (
+            <EyeOff className="w-4 h-4" aria-hidden="true" />
+          ) : (
+            <Eye className="w-4 h-4" aria-hidden="true" />
+          )}
         </Button>
 
         <Button
@@ -136,25 +165,25 @@ export function TopHeader({ onOpenCommand }: { onOpenCommand?: () => void }) {
           onClick={handleToggleTheme}
         >
           {resolvedTheme === 'dark' ? (
-            <Sun className="w-4 h-4" />
+            <Sun className="w-4 h-4" aria-hidden="true" />
           ) : (
-            <Moon className="w-4 h-4" />
+            <Moon className="w-4 h-4" aria-hidden="true" />
           )}
         </Button>
 
         <Link
           href="/app/transactions/new"
           aria-label="Catat Transaksi Baru"
-          className="inline-flex sm:hidden items-center justify-center h-9 w-9 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] transition-colors"
+          className="inline-flex sm:hidden items-center justify-center h-11 w-11 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] transition-colors"
         >
-          <Plus className="w-4 h-4" aria-hidden="true" />
+          <Plus className="w-4 h-4" aria-hidden="true" strokeWidth={2.25} />
         </Link>
 
         <Link
           href="/app/transactions/new"
           className="hidden sm:inline-flex lg:hidden items-center gap-1.5 h-10 px-3.5 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm transition-colors"
         >
-          <Plus className="w-4 h-4" aria-hidden="true" />
+          <Plus className="w-4 h-4" aria-hidden="true" strokeWidth={2.25} />
           Catat
         </Link>
       </div>

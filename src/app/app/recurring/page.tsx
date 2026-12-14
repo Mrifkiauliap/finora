@@ -522,7 +522,7 @@ export default function RecurringPage() {
                       Jadwal Berikutnya:
                     </span>
                     <span className="font-semibold text-[var(--text-primary)]">
-                      {rule.isActive ? formatIndonesianDate(rule.nextRunDate) : '—'}
+                      {rule.isActive ? formatIndonesianDate(rule.nextRunDate) : '-'}
                     </span>
                   </div>
                   {rule.lastGeneratedDate ? (

@@ -6,7 +6,7 @@ import {
   ChevronRight,
   History,
   PlusCircle,
-  Sparkles,
+  TrendingUp,
   Wrench,
 } from 'lucide-react';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
@@ -30,7 +30,7 @@ const CHANGE_TYPE_TONE: Record<ChangelogChangeType, BadgeTone> = {
 
 const CHANGE_TYPE_ICON = {
   added: PlusCircle,
-  improved: Sparkles,
+  improved: TrendingUp,
   fixed: Wrench,
 } as const;
 

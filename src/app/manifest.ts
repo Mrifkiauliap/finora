@@ -4,7 +4,7 @@ import { APP_CONFIG } from "@/config/app";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/app",
-    name: `${APP_CONFIG.name} — ${APP_CONFIG.tagline}`,
+    name: `${APP_CONFIG.name}: ${APP_CONFIG.tagline}`,
     short_name: APP_CONFIG.name,
     description:
       "Aplikasi pengelola keuangan pribadi multi-akun yang menjaga penuh privasi Anda langsung dari perangkat.",

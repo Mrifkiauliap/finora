@@ -359,7 +359,7 @@ export function TransactionForm({
                 accountBalances.get(acc.id)?.currentBalance ?? acc.initialBalance;
               return (
                 <option key={acc.id} value={acc.id}>
-                  {acc.name} ({ACCOUNT_TYPE_LABELS[acc.type]}) —{' '}
+                  {acc.name} ({ACCOUNT_TYPE_LABELS[acc.type]}):{' '}
                   {isMasked ? 'Rp •••••••' : formatIdr(bal)}
                   {acc.isArchived ? ' (Arsip)' : ''}
                 </option>

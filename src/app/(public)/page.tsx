@@ -1,73 +1,106 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import {
-  ArrowUpRight,
-  BarChart3,
-  CheckCircle2,
-  DatabaseBackup,
-  HardDrive,
-  Lock,
-  PieChart,
-  Repeat,
-  ShieldCheck,
-  Smartphone,
-  Target,
-  Wallet,
-  WifiOff,
-  XCircle,
-} from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { DashboardPreviewMockup } from '@/components/public/DashboardPreviewMockup';
 import { FaqAccordion, type FaqItem } from '@/components/public/FaqAccordion';
 
 export const metadata: Metadata = {
-  title: 'Finora — Kelola Keuangan Pribadi Lebih Tenang & Terkendali',
+  title: 'Finora: Buku Kas Pribadi Lokal & Terkendali',
   description:
-    'Catat pemasukan dan pengeluaran Rupiah, atur anggaran bulanan, pantau target tabungan, dan lihat ringkasan keuangan Anda tanpa daftar dan tetap jalan tanpa internet.',
+    'Catat pemasukan dan pengeluaran Rupiah, atur anggaran bulanan, pisahkan alokasi target tabungan, dan kelola buku kas langsung di perangkat Anda tanpa daftar akun.',
   alternates: { canonical: '/' },
   openGraph: {
-    title: 'Finora — Your Money, Your Control',
+    title: 'Finora: Your Money, Your Control',
     description:
-      'Aplikasi keuangan pribadi yang praktis dan menjaga penuh privasi data di perangkat Anda sendiri.',
+      'Buku kas pribadi berbasis penyimpanan lokal di perangkat Anda, tanpa registrasi akun dan tetap berjalan saat offline.',
     url: '/',
   },
 };
 
-const CORE_FEATURES = [
+const SUPPORTING_SPEC_MODULES = [
   {
-    icon: Wallet,
-    title: 'Multi-Akun & Catat Hitungan Detik',
+    index: '02',
+    category: 'Kontrol Belanja',
+    title: 'Anggaran Bulanan & Salin Periode',
     description:
-      'Kelola saldo tiap rekening Bank (BSI, Jago, BCA, dll.), E-Wallet (GoPay, Dana), hingga Tunai, lengkap dengan transfer antar-akun dan keypad kalkulator cepat di ponsel.',
+      'Tetapkan batas pengeluaran per kategori dengan ambang peringatan 50% sampai 95% yang dapat disesuaikan, lalu salin struktur anggaran bulan sebelumnya dalam satu ketukan.',
   },
   {
-    icon: PieChart,
-    title: 'Anggaran Bulanan Terkontrol',
+    index: '03',
+    category: 'Kewajiban Rutin',
+    title: 'Tagihan Berulang, Utang & Piutang',
     description:
-      'Tetapkan batas belanja tiap kategori setiap bulan dengan pengingat otomatis sebelum anggaran terlewati, plus salin anggaran bulan sebelumnya.',
+      'Jadwalkan gaji, sewa kos, atau langganan dengan penyesuaian tanggal akhir bulan otomatis, pantau cicilan utang/piutang, dan deteksi kenaikan biaya tagihan sejak dini.',
   },
   {
-    icon: Target,
-    title: 'Target Tabungan Lebih Jelas',
+    index: '04',
+    category: 'Evaluasi & Impor',
+    title: 'Analitik Sankey, Forecast & Mutasi CSV',
     description:
-      'Sisihkan dana untuk tujuan tertentu tanpa membuat laporan pengeluaran terlihat membengkak. Bedakan total saldo dan saldo bebas pakai dengan mudah.',
+      'Impor mutasi rekening dari berkas CSV dengan pencegah duplikat, tinjau proyeksi saldo 7/30/90 hari, diagram alur kas Sankey, hingga cetak laporan bulanan ukuran A4.',
   },
   {
-    icon: Repeat,
-    title: 'Jadwal Transaksi Rutin',
+    index: '05',
+    category: 'Portabilitas',
+    title: 'Sync P2P WebRTC & Cadangan AES-256-GCM',
     description:
-      'Catat gaji bulanan, uang kos, atau tagihan langganan sekali saja agar otomatis tercatat sesuai jadwal harian, mingguan, bulanan, atau tahunan.',
+      'Kirim data langsung dari ponsel ke laptop lewat kode QR WebRTC terenkripsi tanpa perantara cloud, atau simpan berkas cadangan JSON berverifikasi checksum SHA-256.',
+  },
+] as const;
+
+const HEALTH_PILLARS = [
+  { name: 'Arus Kas Bulanan', rule: 'Surplus pemasukan terhadap pengeluaran', weight: '25%' },
+  { name: 'Rasio Tabungan', rule: 'Acuan porsi tabungan minimal 20% (50/30/20)', weight: '20%' },
+  { name: 'Dana Darurat', rule: 'Ketahanan kas 3 sampai 6 bulan biaya pokok', weight: '20%' },
+  { name: 'Beban Utang', rule: 'Kewajiban cicilan aktif di bawah batas 35%', weight: '20%' },
+  { name: 'Disiplin Anggaran', rule: 'Kepatuhan belanja pada kategori beranggaran', weight: '15%' },
+] as const;
+
+const ARCHITECTURE_SPECS = [
+  {
+    term: 'Penyimpanan Utama',
+    detail: 'FinoraDB pada IndexedDB browser lokal dengan validasi skema ketat Zod.',
   },
   {
-    icon: BarChart3,
-    title: 'Ringkasan & Laporan Rapi',
-    description:
-      'Lihat grafik pemasukan vs pengeluaran, kategori belanja terbesar, dan insight bulanan, lalu cetak atau ekspor laporan ke spreadsheet kapan pun.',
+    term: 'Lalu Lintas Data',
+    detail: 'Nol server database transaksi, nol registrasi akun, dan nol skrip telemetri.',
   },
   {
-    icon: DatabaseBackup,
-    title: 'Sync P2P & Cadangkan Data',
-    description:
-      'Sinkronkan data langsung antar HP dan laptop via QR Code (WebRTC terenkripsi tanpa cloud), atau simpan cadangan JSON SHA-256 kapan saja.',
+    term: 'Isolasi Cache Offline',
+    detail:
+      'Service Worker hanya menyimpan aset antarmuka statis; data transaksi tidak pernah disalin ke CacheStorage.',
+  },
+  {
+    term: 'Privasi Layar & PIN',
+    detail:
+      'Kunci PIN lokal 4-6 digit dengan penguncian otomatis saat idle serta tombol penyamar saldo satu ketukan.',
+  },
+] as const;
+
+const WORKFLOW_STAGES = [
+  {
+    step: '01',
+    title: 'Buka ruang kerja langsung',
+    detail:
+      'Tekan Open My Finance untuk masuk ke /app. Kategori pemasukan dan pengeluaran Rupiah umum langsung siap dipakai tanpa verifikasi email.',
+  },
+  {
+    step: '02',
+    title: 'Atur akun atau impor CSV',
+    detail:
+      'Masukkan saldo awal rekening bank, dompet digital, atau uang tunai, atau impor riwayat mutasi CSV dari rekening Anda.',
+  },
+  {
+    step: '03',
+    title: 'Catat kas & pisahkan target',
+    detail:
+      'Gunakan keypad kalkulator nominal untuk transaksi harian dan sisihkan tabungan ke Target Keuangan tanpa mengacaukan laporan biaya.',
+  },
+  {
+    step: '04',
+    title: 'Evaluasi & cadangkan mandiri',
+    detail:
+      'Periksa Tinjauan Bulanan, sinkronkan perangkat via P2P QR bila perlu, dan unduh berkas cadangan JSON terenkripsi secara berkala.',
   },
 ] as const;
 
@@ -75,77 +108,75 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'Apakah saya harus membuat akun atau login untuk memakai Finora?',
     answer:
-      'Tidak perlu. Anda bisa langsung menekan "Open My Finance" untuk mulai mencatat. Kategori pemasukan dan pengeluaran umum sudah langsung tersedia sejak awal.',
+      'Tidak perlu. Anda bisa langsung menekan tombol Open My Finance untuk mulai mencatat. Kategori pemasukan dan pengeluaran umum sudah disiapkan secara lokal sejak pertama kali dibuka.',
   },
   {
     question: 'Di mana data transaksi keuangan saya disimpan?',
     answer:
-      'Seluruh catatan keuangan disimpan langsung di browser pada perangkat Anda sendiri. Data Anda tidak dikirim ke server lain dan tidak dibaca oleh pihak ketiga.',
+      'Seluruh catatan keuangan disimpan langsung di database IndexedDB pada browser perangkat Anda sendiri. Data transaksi tidak dikirim ke server kami dan tidak dibaca oleh pihak ketiga.',
   },
   {
     question: 'Apakah Finora tetap bisa digunakan saat tidak ada internet?',
     answer:
-      'Ya. Setelah pertama kali dibuka, Finora tetap bisa diakses dan digunakan penuh meskipun sinyal sedang lemah atau perangkat dalam mode offline.',
+      'Ya. Setelah halaman aplikasi dimuat pertama kali, Finora dapat dipasang sebagai PWA dan tetap berfungsi penuh untuk mencatat transaksi, mengecek anggaran, hingga mengekspor berkas saat luring.',
   },
   {
-    question: 'Bagaimana jika saya berganti ponsel atau ingin melihat data HP di laptop?',
+    question: 'Bagaimana cara memindahkan data dari ponsel ke laptop?',
     answer:
-      'Anda bisa memakai menu Sync P2P untuk mengirim data langsung dari HP ke laptop lewat scan QR Code (WebRTC terenkripsi tanpa server), atau mengunduh file cadangan lewat Pengaturan → Backup & Restore.',
+      'Gunakan fitur Sync P2P di aplikasi untuk mentransfer data langsung antar perangkat melalui pemindaian QR Code (koneksi WebRTC terenkripsi tanpa penyimpanan cloud), atau unduh berkas cadangan dari menu Pengaturan lalu Backup & Restore.',
   },
   {
-    question: 'Apa bedanya Saldo Bersih dan Saldo Tersedia di Finora?',
+    question: 'Apa perbedaan Saldo Bersih dan Saldo Tersedia di Finora?',
     answer:
-      'Saldo Bersih adalah selisih seluruh pemasukan dan pengeluaran Anda. Saldo Tersedia adalah sisa dana yang benar-benar bebas dipakai setelah dikurangi tabungan yang sudah Anda sisihkan ke Target Keuangan.',
+      'Saldo Bersih adalah total seluruh saldo akun Anda dari selisih pemasukan dan pengeluaran riil. Saldo Tersedia adalah dana yang benar-benar bebas dibelanjakan setelah dikurangi alokasi dana yang sudah Anda sisihkan ke Target Keuangan aktif.',
   },
   {
-    question: 'Apakah data saya aman jika saya membersihkan data browser?',
+    question: 'Apa yang terjadi jika saya menghapus data situs browser?',
     answer:
-      'Karena data disimpan di perangkat Anda sendiri dan tidak otomatis dienkripsi dengan akun cloud, menghapus data situs atau memakai mode penyamaran (Incognito) akan menghapus catatan yang belum dicadangkan. Unduh file cadangan Anda secara berkala dan simpan di tempat aman.',
+      'Karena Finora tidak menyimpan salinan data Anda di server cloud, membersihkan penyimpanan situs browser atau memakai jendela penyamaran (Incognito) akan menghapus catatan yang belum dicadangkan. Unduh berkas Backup JSON secara rutin ke folder penyimpanan pribadi Anda.',
   },
 ];
 
 export default function LandingPage() {
   return (
     <div>
-      {/* Hero Section + Product Preview */}
-      <section className="hero-emerald-glow border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-16 sm:pt-16 sm:pb-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-            <div className="lg:col-span-6 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--brand-subtle)] border border-[var(--brand-soft)] text-xs font-semibold text-[var(--accent-primary)]">
-                <span className="w-2 h-2 rounded-full bg-[var(--brand-primary)]" aria-hidden="true" />
-                <span>Langsung Pakai • Tanpa Akun • Tetap Jalan Offline</span>
-              </div>
+      {/* 1. Asymmetric Swiss Ledger Hero */}
+      <section className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-14 sm:pt-16 sm:pb-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-10 items-start">
+            <div className="lg:col-span-6 space-y-6 lg:pt-2">
+              <p className="text-xs font-mono text-[var(--text-secondary)]">
+                Finora · Buku Kas Pribadi Lokal (IDR)
+              </p>
 
-              <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.1] text-[var(--text-primary)]">
-                Kelola keuangan pribadi dengan{' '}
-                <span className="text-[var(--accent-primary)]">
-                  tenang &amp; kendali penuh
-                </span>
+              <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.12] text-[var(--text-primary)]">
+                Catat arus kas Rupiah dengan tenang, langsung di perangkat Anda.
               </h1>
 
               <p className="text-base sm:text-lg leading-relaxed text-[var(--text-secondary)] max-w-xl">
-                Finora membantu Anda mencatat transaksi Rupiah, mengendalikan anggaran bulanan, dan memantau target tabungan langsung dari perangkat Anda—tanpa registrasi, tanpa pelacakan, dan tetap lancar saat luring.
+                Finora menyimpan seluruh transaksi, anggaran bulanan, dan target tabungan di
+                perangkat Anda sendiri. Buka ruang kerja tanpa formulir pendaftaran, pisahkan dana
+                tabungan dari biaya harian, dan tetap mencatat saat jaringan luring.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3.5 pt-1">
+              <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
                   href="/app"
-                  className="inline-flex items-center gap-2 h-12 px-6 rounded-full bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm sm:text-base transition-colors shadow-xs"
+                  className="inline-flex items-center gap-2 min-h-12 px-6 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm sm:text-base transition-colors"
                 >
                   <span>Open My Finance</span>
-                  <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                  <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </Link>
                 <Link
                   href="/features"
-                  className="inline-flex items-center gap-2 h-12 px-6 rounded-full bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-control)] hover:bg-[var(--bg-elevated)] font-medium text-sm sm:text-base transition-colors"
+                  className="inline-flex items-center min-h-12 px-6 rounded-[10px] bg-[var(--bg-canvas)] text-[var(--text-primary)] border border-[var(--border-control)] hover:bg-[var(--bg-elevated)] font-medium text-sm sm:text-base transition-colors"
                 >
                   Explore Features
                 </Link>
               </div>
 
               <p className="text-xs text-[var(--text-secondary)]">
-                Gratis digunakan • Catatan keuangan tetap tersimpan di perangkat Anda
+                Gratis digunakan · Tanpa akun · Berjalan di browser ponsel dan desktop
               </p>
             </div>
 
@@ -154,261 +185,222 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Trust Pillars Strip */}
-          <div className="mt-14 pt-8 border-t border-[var(--border-subtle)]">
-            <p className="text-center text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-6">
-              Dirancang agar Anda nyaman mencatat setiap hari
+          {/* 4-Cell Ledger Specification Bar */}
+          <div className="mt-14 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+            {[
+              {
+                idx: '01',
+                title: 'Tanpa Registrasi',
+                desc: 'Masuk ke buku kas tanpa email atau kata sandi.',
+              },
+              {
+                idx: '02',
+                title: 'IndexedDB Lokal',
+                desc: 'Riwayat transaksi tinggal di perangkat sendiri.',
+              },
+              {
+                idx: '03',
+                title: 'Siap Luring (PWA)',
+                desc: 'Tetap mencatat dan cek anggaran tanpa sinyal.',
+              },
+              {
+                idx: '04',
+                title: 'Cadangan Portabel',
+                desc: 'Ekspor CSV dan JSON SHA-256 kapan saja.',
+              },
+            ].map((spec) => (
+              <div key={spec.idx} className="p-4 sm:p-5 space-y-1">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-xs tabular-nums text-[var(--accent-primary)] font-semibold">
+                    {spec.idx}
+                  </span>
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">{spec.title}</p>
+                </div>
+                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{spec.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Ledger Contrast Section: Problem vs Approach */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          <div className="lg:col-span-4 space-y-3">
+            <p className="font-mono text-xs text-[var(--text-secondary)]">01 / Konteks Desain</p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+              Mengapa pencatatan keuangan sering berhenti di minggu pertama?
+            </h2>
+            <p className="text-sm sm:text-base leading-relaxed text-[var(--text-secondary)]">
+              Kebiasaan mencatat sering terputus ketika aplikasi meminta banyak langkah sebelum
+              transaksi pertama, bergantung pada sinyal stabil, atau mencampur dana tabungan dengan
+              pengeluaran harian.
             </p>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              {[
-                { icon: Lock, label: 'Tanpa Daftar & Login' },
-                { icon: HardDrive, label: 'Data di Perangkat Anda' },
-                { icon: WifiOff, label: 'Tetap Jalan Tanpa Internet' },
-                { icon: ShieldCheck, label: 'Backup & Ekspor Kapan Saja' },
-              ].map((pillar) => {
-                const Icon = pillar.icon;
-                return (
-                  <div
-                    key={pillar.label}
-                    className="flex items-center justify-center gap-2.5 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] px-4 py-3 text-xs sm:text-sm font-semibold text-[var(--text-primary)]"
-                  >
-                    <Icon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
-                    <span>{pillar.label}</span>
-                  </div>
-                );
-              })}
+          </div>
+
+          <div className="lg:col-span-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)]">
+            <div className="p-6 sm:p-7 space-y-4">
+              <p className="text-xs font-mono text-[var(--status-danger-text)] font-semibold">
+                Kendala Umum
+              </p>
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                Hambatan pada aplikasi berbasis akun server
+              </h3>
+              <ol className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] text-sm text-[var(--text-secondary)]">
+                {[
+                  'Wajib membuat akun dan verifikasi email sebelum bisa mencatat satu transaksi.',
+                  'Rincian pemasukan dan belanja pribadi tersimpan di server pihak luar.',
+                  'Lambat dibuka atau gagal menyimpan ketika sinyal seluler sedang lemah.',
+                  'Setoran tabungan dicatat sebagai biaya sehingga pengeluaran tampak membengkak.',
+                ].map((item, idx) => (
+                  <li key={item} className="py-3 flex items-baseline gap-3">
+                    <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)] shrink-0">
+                      0{idx + 1}
+                    </span>
+                    <span className="leading-relaxed">{item}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div className="p-6 sm:p-7 space-y-4 bg-[var(--bg-surface)]">
+              <p className="text-xs font-mono text-[var(--accent-primary)] font-semibold">
+                Pendekatan Finora
+              </p>
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                Buku kas lokal yang siap dipakai seketika
+              </h3>
+              <ol className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] text-sm text-[var(--text-primary)]">
+                {[
+                  'Buka /app dan langsung catat transaksi pertama tanpa registrasi pengguna.',
+                  'Seluruh database tetap tinggal di browser perangkat Anda tanpa pelacakan.',
+                  'Tetap responsif saat offline penuh berkat arsitektur penyimpanan lokal.',
+                  'Alokasi Target Keuangan mengurangi Saldo Tersedia tanpa dihitung pengeluaran.',
+                ].map((item, idx) => (
+                  <li key={item} className="py-3 flex items-baseline gap-3">
+                    <span className="font-mono text-xs tabular-nums text-[var(--accent-primary)] font-semibold shrink-0">
+                      0{idx + 1}
+                    </span>
+                    <span className="leading-relaxed">{item}</span>
+                  </li>
+                ))}
+              </ol>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Problem & Solution Section */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
-        <div className="max-w-2xl mb-10">
-          <h2 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
-            Mengapa pencatatan keuangan sering berhenti di minggu pertama?
-          </h2>
-          <p className="mt-3 text-sm sm:text-base text-[var(--text-secondary)]">
-            Banyak orang berhenti mencatat bukan karena malas, melainkan karena aplikasi terasa merepotkan sejak awal dipakai.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-6 space-y-4 shadow-[var(--card-shadow)]">
-            <span className="inline-block text-xs font-semibold uppercase tracking-wider text-[var(--status-danger-text)]">
-              Masalah yang Sering Dialami
-            </span>
-            <h3 className="text-lg font-semibold text-[var(--text-primary)]">
-              Proses Rumit dan Privasi Tidak Jelas
-            </h3>
-            <ul className="space-y-3 text-sm text-[var(--text-secondary)]">
-              {[
-                'Harus daftar akun, isi email, dan buat kata sandi sebelum bisa mencatat.',
-                'Data pengeluaran dikirim ke pihak luar sehingga terasa kurang nyaman.',
-                'Tidak bisa membuka atau mencatat saat sinyal internet sedang sulit.',
-                'Uang yang disisihkan untuk menabung sering tercampur dengan pengeluaran.',
-              ].map((txt) => (
-                <li key={txt} className="flex items-start gap-2.5">
-                  <XCircle className="w-4 h-4 text-[var(--status-danger-text)] shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>{txt}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--brand-primary)]/35 p-6 space-y-4 shadow-[var(--card-shadow)]">
-            <span className="inline-block text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
-              Solusi dari Finora
-            </span>
-            <h3 className="text-lg font-semibold text-[var(--text-primary)]">
-              Ringkas, Privat, dan Siap Dipakai Kapan Saja
-            </h3>
-            <ul className="space-y-3 text-sm text-[var(--text-secondary)]">
-              {[
-                'Buka aplikasi dan langsung catat transaksi pertama Anda tanpa registrasi.',
-                'Seluruh catatan keuangan tetap tinggal di perangkat Anda, bebas pelacakan.',
-                'Tetap responsif dan berfungsi normal walau koneksi sedang offline.',
-                'Tabungan target dipisahkan dari pengeluaran agar saldo bebas pakai tetap akurat.',
-              ].map((txt) => (
-                <li key={txt} className="flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-[var(--status-success)] shrink-0 mt-0.5" aria-hidden="true" />
-                  <span className="text-[var(--text-primary)]">{txt}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      {/* Core Features Showcase */}
+      {/* 3. Varied Feature Composition: Flagship 2-Col Ledger + Hairline Specification Matrix */}
       <section className="border-y border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-            <div className="max-w-2xl">
-              <h2 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
-                Lengkap untuk catatan harian hingga perencanaan jangka panjang
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24 space-y-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="max-w-2xl space-y-2">
+              <p className="font-mono text-xs text-[var(--text-secondary)]">02 / Kapabilitas Inti</p>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+                Perhitungan Rupiah presisi, dari kas harian hingga evaluasi bulanan
               </h2>
-              <p className="mt-2.5 text-sm sm:text-base text-[var(--text-secondary)]">
-                Dirancang dengan perhitungan Rupiah yang presisi dan tampilan yang bersih agar mudah dipahami sekilas.
-              </p>
             </div>
             <Link
               href="/features"
-              className="text-sm font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 shrink-0"
+              className="inline-flex items-center min-h-11 text-sm font-semibold text-[var(--accent-primary)] hover:underline shrink-0"
             >
-              Lihat semua detail fitur
-              <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+              Lihat rincian seluruh modul
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {CORE_FEATURES.map((feat) => {
-              const Icon = feat.icon;
-              return (
-                <div
-                  key={feat.title}
-                  className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-6 space-y-3"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-[var(--brand-subtle)] border border-[var(--brand-soft)] text-[var(--accent-primary)] flex items-center justify-center">
-                    <Icon className="w-5 h-5" aria-hidden="true" strokeWidth={1.75} />
-                  </div>
-                  <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                    {feat.title}
-                  </h3>
-                  <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                    {feat.description}
-                  </p>
+          {/* Flagship Highlight (Asymmetric 2-Column Ledger Sheet) */}
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)]">
+            <div className="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between gap-6">
+              <div className="space-y-3">
+                <div className="flex items-center gap-2.5 text-xs font-mono">
+                  <span className="font-semibold text-[var(--accent-primary)]">01</span>
+                  <span className="text-[var(--text-muted)]" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="text-[var(--text-secondary)]">Modul Utama</span>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+                <h3 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
+                  Multi-Akun, Safe-to-Spend &amp; Skor Kesehatan 5 Pilar
+                </h3>
+                <p className="text-sm sm:text-base leading-relaxed text-[var(--text-secondary)]">
+                  Pisahkan saldo rekening bank (BCA, BSI, Bank Jago, Mandiri), dompet digital
+                  (GoPay, Dana), hingga uang tunai. Transfer antar-akun beserta biaya admin tercatat
+                  rapi tanpa mendistorsi pengeluaran riil.
+                </p>
+              </div>
 
-      {/* Privacy & Offline Section */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-6 sm:p-8 space-y-5 shadow-[var(--card-shadow)]">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-subtle)] text-[var(--accent-primary)] text-xs font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              Privasi Sejak Awal
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2">
+                <p className="text-xs font-mono text-[var(--text-secondary)]">
+                  Rumus Dana Aman Belanja (Safe-to-Spend)
+                </p>
+                <p className="text-xs sm:text-sm font-mono font-semibold text-[var(--text-primary)] leading-relaxed">
+                  Safe-to-Spend = Saldo Tersedia - Tagihan Rutin Sisa Bulan Ini
+                </p>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Dibagi sisa hari kalender bulan berjalan agar Anda tahu batas belanja harian yang
+                  aman sebelum gajian berikutnya.
+                </p>
+              </div>
             </div>
-            <h2 className="text-2xl font-bold text-[var(--text-primary)]">
-              Data keuangan Anda tetap berada di perangkat sendiri
-            </h2>
-            <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-              Finora tidak meminta akun dan tidak mengunggah catatan transaksi Anda ke server mana pun. Semua ringkasan, anggaran, dan laporan diolah langsung di perangkat Anda.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              {[
-                { title: 'Tanpa Pelacakan', desc: 'Tidak ada pelacak aktivitas atau cookie iklan yang mengikuti Anda.' },
-                { title: 'Sembunyikan Saldo', desc: 'Samarkan nominal angka satu ketukan saat membuka aplikasi di tempat umum.' },
-                { title: 'Cadangan Portabel', desc: 'Unduh file cadangan kapan saja untuk disimpan atau dipindah perangkat.' },
-                { title: 'Kendali Hapus Penuh', desc: 'Anda bebas menghapus seluruh catatan kapan pun dari Pengaturan.' },
-              ].map((item) => (
-                <div
-                  key={item.title}
-                  className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-3.5"
-                >
-                  <p className="text-xs font-semibold text-[var(--text-primary)]">{item.title}</p>
-                  <p className="text-xs text-[var(--text-secondary)] mt-1">{item.desc}</p>
-                </div>
-              ))}
-            </div>
-            <Link
-              href="/privacy"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--accent-primary)] hover:underline"
-            >
-              Baca Kebijakan Privasi Finora
-              <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-            </Link>
-          </div>
 
-          <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-6 sm:p-8 space-y-5 shadow-[var(--card-shadow)]">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-semibold">
-              <Smartphone className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-              Nyaman di Ponsel &amp; Desktop
-            </div>
-            <h2 className="text-2xl font-bold text-[var(--text-primary)]">
-              Bisa dipasang seperti aplikasi, lancar tanpa sinyal
-            </h2>
-            <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-              Pasang Finora ke layar utama ponsel atau desktop Anda agar terasa seperti aplikasi bawaan—cepat dibuka kapan saja, termasuk saat jaringan terputus.
-            </p>
-            <div className="space-y-3 pt-1">
-              {[
-                {
-                  icon: Smartphone,
-                  title: 'Tampilan Rapi Satu Tangan',
-                  desc: 'Navigasi bawah mobile memudahkan Anda berpindah antar ringkasan, transaksi, anggaran, dan target dalam sekali sentuh.',
-                },
-                {
-                  icon: WifiOff,
-                  title: 'Tetap Berjalan Saat Offline',
-                  desc: 'Catat pengeluaran, cek sisa anggaran, hingga ekspor laporan tetap bekerja normal tanpa harus menunggu koneksi kembali.',
-                },
-              ].map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div
-                    key={item.title}
-                    className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-4 flex items-start gap-3"
-                  >
-                    <Icon className="w-5 h-5 text-[var(--accent-primary)] shrink-0 mt-0.5" aria-hidden="true" />
-                    <div>
-                      <p className="text-sm font-semibold text-[var(--text-primary)]">{item.title}</p>
-                      <p className="text-xs text-[var(--text-secondary)] mt-1">{item.desc}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works */}
-      <section className="border-y border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
-          <div className="text-center max-w-xl mx-auto mb-12">
-            <h2 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
-              Mulai dalam tiga langkah sederhana
-            </h2>
-            <p className="mt-2.5 text-sm sm:text-base text-[var(--text-secondary)]">
-              Tanpa formulir pendaftaran, tanpa verifikasi email, langsung siap digunakan.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[
-              {
-                step: '01',
-                title: 'Buka Aplikasi',
-                desc: 'Tekan "Open My Finance". Kategori pemasukan dan pengeluaran umum sudah langsung disiapkan agar Anda tinggal pakai.',
-              },
-              {
-                step: '02',
-                title: 'Catat & Atur Anggaran',
-                desc: 'Rekam transaksi harian, tetapkan batas pengeluaran tiap kategori, dan sisihkan dana ke target tabungan Anda.',
-              },
-              {
-                step: '03',
-                title: 'Pantau & Cadangkan',
-                desc: 'Lihat grafik arus kas bulanan, unduh laporan rapi, dan simpan file cadangan data secara mandiri kapan saja.',
-              },
-            ].map((item) => (
-              <div
-                key={item.step}
-                className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-6 space-y-3"
-              >
-                <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[var(--brand-subtle)] border border-[var(--brand-soft)] text-[var(--accent-primary)] font-mono text-sm font-bold">
-                  {item.step}
+            <div className="lg:col-span-6 p-6 sm:p-8 space-y-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                  Bobot Transparan Skor Kesehatan Keuangan
+                </p>
+                <span className="font-mono text-xs tabular-nums text-[var(--text-secondary)]">
+                  Total 100%
                 </span>
-                <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                  {item.title}
+              </div>
+              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                Dihitung secara deterministik di perangkat Anda mengacu pada prinsip arus kas sehat,
+                aturan 50/30/20, serta pedoman dana darurat dan rasio utang.
+              </p>
+
+              <div className="divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)] text-xs sm:text-sm">
+                {HEALTH_PILLARS.map((pillar) => (
+                  <div
+                    key={pillar.name}
+                    className="py-2.5 flex items-baseline justify-between gap-4"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-semibold text-[var(--text-primary)]">
+                        {pillar.name}
+                      </span>
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">{pillar.rule}</p>
+                    </div>
+                    <span className="font-mono font-bold tabular-nums text-[var(--accent-primary)] shrink-0">
+                      {pillar.weight}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Supporting Modules: 2x2 Hairline Specification Grid */}
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] overflow-hidden grid grid-cols-1 md:grid-cols-2 divide-y divide-[var(--border-subtle)]">
+            {SUPPORTING_SPEC_MODULES.map((mod, idx) => (
+              <div
+                key={mod.index}
+                className={`p-6 sm:p-7 space-y-2.5 ${
+                  idx % 2 === 1 ? 'md:border-l md:border-[var(--border-subtle)]' : ''
+                } ${idx < 2 ? 'md:border-b md:border-[var(--border-subtle)]' : ''}`}
+              >
+                <div className="flex items-center gap-2 text-xs font-mono">
+                  <span className="font-semibold tabular-nums text-[var(--accent-primary)]">
+                    {mod.index}
+                  </span>
+                  <span className="text-[var(--text-muted)]" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="text-[var(--text-secondary)]">{mod.category}</span>
+                </div>
+                <h3 className="text-base sm:text-lg font-semibold text-[var(--text-primary)]">
+                  {mod.title}
                 </h3>
                 <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                  {item.desc}
+                  {mod.description}
                 </p>
               </div>
             ))}
@@ -416,42 +408,132 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* FAQ Section */}
-      <section className="max-w-4xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
-        <div className="text-center mb-10">
-          <h2 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
-            Pertanyaan yang Sering Diajukan
-          </h2>
-          <p className="mt-2 text-sm sm:text-base text-[var(--text-secondary)]">
-            Penjelasan singkat mengenai cara kerja Finora, privasi data, dan penyimpanan cadangan.
-          </p>
+      {/* 4. Architecture Transparency & 4-Stage Real Workflow */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24 space-y-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          <div className="lg:col-span-5 space-y-4">
+            <p className="font-mono text-xs text-[var(--text-secondary)]">
+              03 / Arsitektur Privasi &amp; PWA
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+              Data keuangan tinggal di perangkat sendiri, siap dipasang sebagai aplikasi
+            </h2>
+            <p className="text-sm sm:text-base leading-relaxed text-[var(--text-secondary)]">
+              Finora tidak memiliki server penyimpan catatan transaksi pengguna. Anda dapat memasang
+              Finora ke layar utama ponsel atau desktop agar terbuka cepat satu tangan, bahkan saat
+              dalam penerbangan atau di area minim sinyal.
+            </p>
+            <div>
+              <Link
+                href="/privacy"
+                className="inline-flex items-center min-h-11 text-sm font-semibold text-[var(--accent-primary)] hover:underline"
+              >
+                Baca Kebijakan Privasi Finora
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
+            <div className="px-5 sm:px-6 py-3.5 bg-[var(--bg-elevated)]/60 border-b border-[var(--border-subtle)] flex items-center justify-between">
+              <span className="text-xs font-mono font-semibold text-[var(--text-primary)]">
+                Ringkasan Teknis Penyimpanan &amp; Keamanan
+              </span>
+              <span className="text-xs font-mono text-[var(--text-secondary)]">Local-Only</span>
+            </div>
+            <dl className="divide-y divide-[var(--border-subtle)] text-sm">
+              {ARCHITECTURE_SPECS.map((row) => (
+                <div
+                  key={row.term}
+                  className="px-5 sm:px-6 py-4 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-4"
+                >
+                  <dt className="sm:col-span-4 font-semibold text-[var(--text-primary)]">
+                    {row.term}
+                  </dt>
+                  <dd className="sm:col-span-8 text-[var(--text-secondary)] leading-relaxed">
+                    {row.detail}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </div>
-        <FaqAccordion items={FAQ_ITEMS} />
+
+        {/* 4-Stage Practical Workflow (Non-template 4 stages, hairline editorial columns) */}
+        <div className="pt-12 border-t border-[var(--border-subtle)] space-y-8">
+          <div className="max-w-2xl space-y-2">
+            <p className="font-mono text-xs text-[var(--text-secondary)]">04 / Alur Pemakaian</p>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+              Empat tahap mengelola buku kas tanpa akun
+            </h2>
+          </div>
+
+          <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {WORKFLOW_STAGES.map((stage) => (
+              <li
+                key={stage.step}
+                className="pt-4 border-t-2 border-[var(--border-subtle)] space-y-2"
+              >
+                <span className="font-mono text-xs font-semibold tabular-nums text-[var(--accent-primary)]">
+                  Tahap {stage.step}
+                </span>
+                <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                  {stage.title}
+                </h3>
+                <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                  {stage.detail}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
-      {/* Final CTA */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-20">
-        <div className="rounded-3xl bg-[var(--bg-surface)] border border-[var(--brand-primary)]/30 p-8 sm:p-12 text-center hero-emerald-glow space-y-5 shadow-[var(--card-shadow)]">
-          <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)] max-w-2xl mx-auto">
-            Siap mengambil kendali penuh atas{' '}
-            <span className="text-[var(--accent-primary)]">
-              keuangan pribadi Anda?
-            </span>
-          </h2>
-          <p className="text-sm sm:text-base text-[var(--text-secondary)] max-w-xl mx-auto">
-            Mulai catat hari ini secara gratis, cepat, dan sepenuhnya berada di bawah kepemilikan Anda sendiri.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+      {/* 5. Asymmetric Editorial FAQ */}
+      <section className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+            <div className="lg:col-span-4 space-y-3">
+              <p className="font-mono text-xs text-[var(--text-secondary)]">05 / Tanya Jawab</p>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+                Pertanyaan yang sering diajukan
+              </h2>
+              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                Penjelasan praktis mengenai penyimpanan browser lokal, pemisahan saldo tabungan, dan
+                cara mencadangkan data antar perangkat.
+              </p>
+            </div>
+
+            <div className="lg:col-span-8">
+              <FaqAccordion items={FAQ_ITEMS} />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 6. Calm Horizontal Closing Bar */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-16">
+        <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-xl">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+              Mulai buku kas pribadi Anda hari ini.
+            </h2>
+            <p className="text-sm sm:text-base text-[var(--text-secondary)]">
+              Langsung terbuka di browser, gratis digunakan, dan seluruh riwayat transaksi berada di
+              bawah kendali Anda sendiri.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link
               href="/app"
-              className="inline-flex items-center gap-2 h-12 px-7 rounded-full bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm sm:text-base transition-colors shadow-xs"
+              className="inline-flex items-center gap-2 min-h-12 px-6 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm sm:text-base transition-colors"
             >
               <span>Open My Finance</span>
-              <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+              <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
             </Link>
             <Link
               href="/features"
-              className="inline-flex items-center gap-2 h-12 px-6 rounded-full bg-[var(--bg-canvas)] text-[var(--text-primary)] border border-[var(--border-control)] hover:bg-[var(--bg-elevated)] font-medium text-sm sm:text-base transition-colors"
+              className="inline-flex items-center min-h-12 px-6 rounded-[10px] bg-[var(--bg-canvas)] text-[var(--text-primary)] border border-[var(--border-control)] hover:bg-[var(--bg-elevated)] font-medium text-sm sm:text-base transition-colors"
             >
               Explore Features
             </Link>

@@ -2,8 +2,8 @@
 
 import type { LucideIcon } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
-import { MoneyText } from './MoneyText';
 import { cn } from '@/lib/cn';
+import { MoneyText } from './MoneyText';
 
 export function KpiSummaryCard({
   title,
@@ -26,68 +26,68 @@ export function KpiSummaryCard({
 }) {
   if (loading) {
     return (
-      <Card className="animate-pulse">
-        <div className="h-4 w-28 rounded bg-[var(--bg-elevated)] mb-3" />
-        <div className="h-7 w-40 rounded bg-[var(--bg-elevated)] mb-2" />
-        <div className="h-3 w-32 rounded bg-[var(--bg-elevated)]" />
+      <Card className="p-4 sm:p-5 animate-pulse flex flex-col justify-between">
+        <div className="flex items-center justify-between gap-2">
+          <div className="h-3.5 w-24 rounded bg-[var(--bg-elevated)]" />
+          <div className="h-4 w-4 rounded bg-[var(--bg-elevated)]" />
+        </div>
+        <div className="h-7 w-36 rounded bg-[var(--bg-elevated)] mt-3" />
+        <div className="h-3 w-28 rounded bg-[var(--bg-elevated)] mt-3" />
       </Card>
     );
   }
 
   const iconToneClass =
     tone === 'accent'
-      ? 'text-[var(--accent-primary)] bg-emerald-500/15'
+      ? 'text-[var(--accent-primary)]'
       : tone === 'income'
-        ? 'text-[var(--status-success)] bg-green-500/15'
+        ? 'text-[var(--status-success)]'
         : tone === 'expense'
-          ? 'text-[var(--status-danger-text)] bg-red-500/15'
+          ? 'text-[var(--status-danger-text)]'
           : tone === 'warning'
-            ? 'text-[var(--status-warning)] bg-amber-500/15'
-            : 'text-[var(--text-secondary)] bg-[var(--bg-elevated)]';
+            ? 'text-[var(--status-warning)]'
+            : 'text-[var(--text-muted)]';
 
   return (
-    <Card className="p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-2.5 sm:gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-xs sm:text-sm font-medium text-[var(--text-secondary)] truncate">
+    <Card className="p-4 sm:p-5 flex flex-col justify-between">
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-medium text-[var(--text-secondary)] truncate">
             {title}
           </p>
-          <div className="mt-1.5 sm:mt-2">
-            {amount !== undefined ? (
-              <MoneyText
-                amount={amount}
-                variant={
-                  tone === 'income'
-                    ? 'income'
-                    : tone === 'expense'
-                      ? 'expense'
-                      : 'balance'
-                }
-                masked={masked}
-                size="lg"
-                className="text-lg sm:text-2xl font-bold"
-              />
-            ) : (
-              <span className="tabular-nums text-lg sm:text-2xl font-bold text-[var(--text-primary)]">
-                {formattedValue ?? '—'}
-              </span>
-            )}
-          </div>
-          {subtitle ? (
-            <p className="ui-sub mt-1 sm:mt-1.5 text-xs text-[var(--text-secondary)] truncate">
-              {subtitle}
-            </p>
-          ) : null}
+          <Icon
+            className={cn('w-4 h-4 shrink-0', iconToneClass)}
+            aria-hidden="true"
+            strokeWidth={1.75}
+          />
         </div>
-        <div
-          className={cn(
-            'w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0',
-            iconToneClass
+        <div className="mt-2">
+          {amount !== undefined ? (
+            <MoneyText
+              amount={amount}
+              variant={
+                tone === 'income'
+                  ? 'income'
+                  : tone === 'expense'
+                    ? 'expense'
+                    : 'balance'
+              }
+              masked={masked}
+              size="lg"
+              className="text-lg sm:text-xl font-bold tracking-tight"
+            />
+          ) : (
+            <span className="tabular-nums text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)]">
+              {formattedValue ?? '-'}
+            </span>
           )}
-        >
-          <Icon className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" strokeWidth={1.75} />
         </div>
       </div>
+      {subtitle ? (
+        <p className="ui-sub mt-2.5 pt-2 border-t border-[var(--border-subtle)]/70 text-xs text-[var(--text-secondary)] truncate">
+          {subtitle}
+        </p>
+      ) : null}
     </Card>
   );
 }

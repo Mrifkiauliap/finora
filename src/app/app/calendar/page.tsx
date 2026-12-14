@@ -269,7 +269,7 @@ export default function CalendarPage() {
               </p>
             </>
           ) : (
-            <p className="text-lg font-semibold text-[var(--text-muted)] mt-1">—</p>
+            <p className="text-lg font-semibold text-[var(--text-muted)] mt-1">-</p>
           )}
         </Card>
 

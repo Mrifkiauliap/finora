@@ -181,7 +181,7 @@ export function calculateFinancialHealthScore(params: {
     savingsDetail = 'Target tabungan aktif berjalan, belum ada pemasukan bulan ini.';
   }
 
-  // 4. Pillar: Ketahanan Dana Darurat / Emergency Runway (20% — standar FPSB/OJK 3–6 bulan pengeluaran)
+  // 4. Pillar: Ketahanan Dana Darurat / Emergency Runway (20%, standar FPSB/OJK 3-6 bulan pengeluaran)
   let emergencyScore = 70;
   let emergencyDetail = 'Estimasi dana darurat belum dihitung.';
   if (params.netBalance !== undefined) {
@@ -203,7 +203,7 @@ export function calculateFinancialHealthScore(params: {
         emergencyDetail = `Dana darurat ±${runwayText} bulan pengeluaran (memenuhi batas aman 3–6 bulan).`;
       } else if (runwayMonths >= 1) {
         emergencyScore = clampScore(50 + ((runwayMonths - 1) / 2) * 29);
-        emergencyDetail = `Dana darurat ±${runwayText} bulan — tingkatkan bertahap menuju minimal 3 bulan.`;
+        emergencyDetail = `Dana darurat ±${runwayText} bulan, tingkatkan bertahap menuju minimal 3 bulan.`;
       } else {
         emergencyScore = clampScore(15 + runwayMonths * 35);
         emergencyDetail = `Dana darurat ±${runwayText} bulan (< 1 bulan pengeluaran bulanan).`;
@@ -211,7 +211,7 @@ export function calculateFinancialHealthScore(params: {
     }
   }
 
-  // 5. Pillar: Beban Utang / Solvency Ratio (20% — patokan OJK & CFP <= 35%)
+  // 5. Pillar: Beban Utang / Solvency Ratio (20%, patokan OJK & CFP <= 35%)
   let debtScore = 100;
   let debtDetail = 'Bebas utang aktif (0% rasio beban utang).';
   const activePayables = (params.openDebts ?? []).filter(

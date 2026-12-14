@@ -107,7 +107,7 @@ export default function ForecastPage() {
             className="mt-1 block"
           />
           <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-            {forecast ? formatIndonesianDate(forecast.today, 'd MMM yyyy') : '—'}
+            {forecast ? formatIndonesianDate(forecast.today, 'd MMM yyyy') : '-'}
           </p>
         </Card>
 
@@ -148,7 +148,7 @@ export default function ForecastPage() {
             className="mt-1 block"
           />
           <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-            {forecast ? formatIndonesianDate(forecast.lowestBaselineDate, 'd MMM yyyy') : '—'}
+            {forecast ? formatIndonesianDate(forecast.lowestBaselineDate, 'd MMM yyyy') : '-'}
           </p>
         </Card>
 

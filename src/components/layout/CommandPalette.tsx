@@ -16,9 +16,11 @@ import {
   Globe,
   HandCoins,
   History,
+  Keyboard,
   LayoutDashboard,
   Lock,
   Moon,
+  PanelLeft,
   PieChart,
   Plus,
   RefreshCw,
@@ -284,7 +286,7 @@ export function CommandPalette({
         group: 'Aksi Cepat',
         label: `Gaya Tampilan (${
           uiDensity === 'minimal' ? 'Minimalis' : uiDensity === 'detailed' ? 'Lengkap' : 'Standar'
-        }) — Ganti Mode`,
+        }): Ganti Mode`,
         keywords: ['minimalis', 'standar', 'lengkap', 'tampilan', 'density', 'padat'],
         icon: LayoutDashboard,
         onSelect: () => {
@@ -295,6 +297,30 @@ export function CommandPalette({
               ? 'detailed'
               : 'minimal';
           void setUiDensity(next);
+        },
+      },
+      {
+        id: 'quick-toggle-sidebar',
+        group: 'Aksi Cepat',
+        label: 'Lipat / Buka Sidebar ([)',
+        keywords: ['sidebar', 'lipat', 'buka', 'navigasi', 'panel'],
+        icon: PanelLeft,
+        shortcut: '[',
+        onSelect: () => {
+          window.dispatchEvent(new CustomEvent('finora:toggle-sidebar'));
+        },
+      },
+      {
+        id: 'quick-shortcuts',
+        group: 'Aksi Cepat',
+        label: 'Panduan Pintasan Keyboard (?)',
+        keywords: ['shortcut', 'pintasan', 'keyboard', 'bantuan', 'hotkey'],
+        icon: Keyboard,
+        shortcut: '?',
+        onSelect: () => {
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent('finora:open-shortcuts'));
+          }, 10);
         },
       },
       {
@@ -552,7 +578,7 @@ export function CommandPalette({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-slate-950/65" />
         <DialogPrimitive.Content
           onOpenAutoFocus={(e) => {
             e.preventDefault();
@@ -628,7 +654,7 @@ export function CommandPalette({
                           className={cn(
                             'w-full flex items-center justify-between gap-3 px-2.5 py-2.5 rounded-xl text-left text-sm transition-colors cursor-pointer',
                             isSelected
-                              ? 'bg-emerald-500/15 text-[var(--accent-primary)] font-medium'
+                              ? 'bg-[var(--brand-subtle)] text-[var(--accent-primary)] font-medium'
                               : 'text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
                           )}
                         >

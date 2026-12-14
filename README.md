@@ -4,11 +4,11 @@
 
 Seluruh catatan transaksi, kategori, anggaran bulanan, target tabungan, jadwal transaksi berulang, analitik, dan laporan disimpan secara lokal di browser pengguna menggunakan **IndexedDB (Dexie.js)**. Aplikasi ini dirancang tanpa registrasi wajib, tanpa autentikasi, tanpa database cloud, dan tanpa pengiriman data keuangan ke server pihak ketiga. **Vercel** berperan murni sebagai platform hosting dan distribusi aset aplikasi via HTTPS.
 
-> **Status Proyek Saat Ini**: **Sudah Diimplementasikan — v1.4.0 (`FinoraDB v3`)**. Aplikasi web progresif (PWA) berjalan penuh secara lokal tanpa backend, lengkap dengan spesifikasi arsitektur dan pengujian di direktori [`docs/`](./docs/00-overview/DOCUMENTATION_INDEX.md).
+> **Status Proyek Saat Ini**: **Sudah Diimplementasikan — v1.4.1 (`FinoraDB v3`)**. Aplikasi web progresif (PWA) berjalan penuh secara lokal tanpa backend, lengkap dengan spesifikasi arsitektur dan pengujian di direktori [`docs/`](./docs/00-overview/DOCUMENTATION_INDEX.md). Versi langsung: **https://finora.gentech.my.id**.
 
 ---
 
-## Fitur Utama (v1.4.0)
+## Fitur Utama (v1.4.1)
 
 - **Multi-Akun, Transfer, Admin Fee & Rekonsiliasi Saldo**: Kelola akun Bank, E-Wallet, Tunai, Kartu Kredit, dan Investasi lengkap dengan riwayat mutasi per akun (`/app/accounts/[id]`), transfer antar-akun, opsi biaya admin transfer pengeluaran, dan fitur **Sesuaikan Saldo**.
 - **Dashboard Command Center & Mode Tampilan UI**: Menampilkan Saldo Tersedia, **Safe-to-Spend** (+ batas belanja harian), **Skor Kesehatan Keuangan** 5 pilar berbasis standar perencana keuangan (`FinHealth`, `CFP/FPSB`, `OJK`, aturan `50/30/20`: Arus Kas, Tabungan, Dana Darurat 3–6 bln, Beban Utang ≤ 35%, dan Disiplin Anggaran), serta preferensi **Gaya Tampilan** (**Minimalis**, **Standar**, atau **Lengkap**) yang responsif di desktop maupun ponsel.
@@ -77,10 +77,7 @@ Mulai eksplorasi dari [Indeks Dokumentasi Lengkap](./docs/00-overview/DOCUMENTAT
 
 ---
 
-## Untuk Pengembang & AI Coding Agent
+## Lisensi & Kontribusi
 
-Sebelum memulai implementasi Phase 1:
+Finora dirilis sebagai Open Source di bawah lisensi [MIT](./LICENSE). Kontribusi sangat diterima, baca [CONTRIBUTING.md](./CONTRIBUTING.md) untuk cara menjalankan lokal, aturan wajib, dan alur Pull Request.
 
-1. Baca [`AGENTS.md`](./AGENTS.md) dan [`docs/07-development/AGENT_BRIEF.md`](./docs/07-development/AGENT_BRIEF.md).
-2. Tinjau _Open Questions_ di [`docs/DOCUMENTATION_AUDIT.md`](./docs/DOCUMENTATION_AUDIT.md) (termasuk penentuan lokasi root proyek Next.js vs subdirektori `finora/` dan verifikasi strategi CSP + PWA).
-3. Eksekusi tugas secara berurutan mengikuti [`docs/10-planning/BACKLOG.md`](./docs/10-planning/BACKLOG.md).

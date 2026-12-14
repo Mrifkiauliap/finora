@@ -7,6 +7,7 @@ import {
   Calculator,
   CheckCircle2,
   ChevronRight,
+  Database,
   DatabaseBackup,
   Download,
   HardDrive,
@@ -19,7 +20,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Smartphone,
-  Sparkles,
   Sun,
   Tags,
   Trash2,
@@ -730,7 +730,7 @@ export default function SettingsPage() {
                       onClick={() => setDemoOpen(true)}
                       className="shrink-0 self-start sm:self-auto"
                     >
-                      <Sparkles className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
+                      <Database className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
                       Muat Data Contoh
                     </Button>
                   </div>
