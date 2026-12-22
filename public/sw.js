@@ -1,5 +1,5 @@
 /* eslint-disable no-restricted-globals */
-const CACHE_VERSION = 'v1.4.1';
+const CACHE_VERSION = 'v1.5.0';
 const APP_SHELL_CACHE = `finora-shell-${CACHE_VERSION}`;
 const STATIC_CACHE = `finora-static-${CACHE_VERSION}`;
 
@@ -70,7 +70,7 @@ function isNavigationRequest(request) {
 }
 
 function isImmutableStatic(pathname) {
-  return pathname.startsWith('/_next/static/');
+  return pathname.startsWith('/_next/static/') || pathname.startsWith('/ocr/');
 }
 
 function isIconOrManifest(pathname) {

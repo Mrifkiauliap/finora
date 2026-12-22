@@ -15,6 +15,7 @@ const eslintConfig = [
       '.next/**',
       'node_modules/**',
       'public/sw.js',
+      'public/ocr/**',
       'finora/**',
       '.agents/**',
       '.claude/**',

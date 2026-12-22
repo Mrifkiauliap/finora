@@ -17,6 +17,7 @@ import {
 import { getLocalToday } from '@/domain/dates';
 import { calculateAccountBalances } from '@/domain/financeCalculators';
 import { formatIdr } from '@/domain/money';
+import type { ParsedReceiptResult } from '@/domain/receiptParser';
 import {
   createExpenseWithOptionalAdminFee,
   updateTransaction,
@@ -25,6 +26,7 @@ import { useAppContext } from '@/components/providers/AppProviders';
 import { CategoryIcon } from '@/components/shared/CategoryIcon';
 import { CurrencyInput } from '@/components/shared/CurrencyInput';
 import { MoneyText } from '@/components/shared/MoneyText';
+import { ReceiptScannerPanel } from '@/components/transactions/ReceiptScannerPanel';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input, NativeSelect, Textarea } from '@/components/ui/Input';
@@ -34,11 +36,13 @@ export function TransactionForm({
   mode,
   initialTransaction,
   defaultAccountId,
+  autoOpenScanner = false,
   onSaved,
 }: {
   mode: 'create' | 'edit';
   initialTransaction?: TransactionRecord;
   defaultAccountId?: string;
+  autoOpenScanner?: boolean;
   onSaved?: () => void;
 }) {
   const router = useRouter();
@@ -202,6 +206,87 @@ export function TransactionForm({
     setFieldErrors((prev) => ({ ...prev, categoryId: [] }));
   };
 
+  const handleApplyScannedReceipt = (
+    parsed: ParsedReceiptResult,
+    meta: { confidence: number; engineLabel: string }
+  ) => {
+    setFormError(null);
+    setFieldErrors({});
+
+    const filled: string[] = [];
+    setType(parsed.type);
+
+    if (parsed.amount !== null && parsed.amount > 0) {
+      setAmount(parsed.amount);
+      filled.push(`nominal ${formatIdr(parsed.amount)}`);
+    }
+
+    if (parsed.date) {
+      setDate(parsed.date);
+      filled.push('tanggal');
+    }
+
+    let nextMethod: PaymentMethod | null = parsed.suggestedPaymentMethod;
+    if (parsed.suggestedAccountId) {
+      const targetAcc = availableAccounts.find((a) => a.id === parsed.suggestedAccountId);
+      if (targetAcc) {
+        setAccountId(targetAcc.id);
+        const allowed = ACCOUNT_TYPE_ALLOWED_PAYMENT_METHODS[targetAcc.type];
+        if (!nextMethod || !allowed.includes(nextMethod)) {
+          nextMethod = ACCOUNT_TYPE_DEFAULT_PAYMENT_METHOD[targetAcc.type];
+        }
+        setPaymentMethod(nextMethod);
+        setPaymentManuallySet(true);
+        filled.push(`akun ${targetAcc.name}`);
+      }
+    } else if (nextMethod) {
+      const currentAcc = availableAccounts.find((a) => a.id === accountId);
+      const allowed = currentAcc
+        ? ACCOUNT_TYPE_ALLOWED_PAYMENT_METHODS[currentAcc.type]
+        : PAYMENT_METHODS;
+      if (allowed.includes(nextMethod)) {
+        setPaymentMethod(nextMethod);
+        setPaymentManuallySet(true);
+      }
+    }
+
+    if (parsed.type === 'expense' && parsed.adminFee && parsed.adminFee > 0) {
+      setAdminFee(parsed.adminFee);
+      filled.push(`admin ${formatIdr(parsed.adminFee)}`);
+    } else if (parsed.adminFee === null) {
+      setAdminFee(null);
+    }
+
+    if (parsed.suggestedCategoryId) {
+      const cat = allCategories.find(
+        (c) =>
+          c.id === parsed.suggestedCategoryId &&
+          c.type === parsed.type &&
+          !c.isArchived
+      );
+      if (cat) {
+        setCategoryId(cat.id);
+        filled.push(`kategori ${cat.name}`);
+      }
+    } else if (parsed.type !== type) {
+      setCategoryId('');
+    }
+
+    if (parsed.suggestedNote) {
+      setNote(parsed.suggestedNote);
+    }
+
+    if (filled.length > 0) {
+      showToast(
+        `Struk terbaca (${Math.round(meta.confidence * 100)}%): ${filled.join(', ')}. Silakan periksa sebelum simpan.`
+      );
+    } else {
+      showToast(
+        'Teks struk terbaca, namun nominal belum teridentifikasi. Silakan isi manual dari teks OCR.'
+      );
+    }
+  };
+
   const submitInternal = async (addAnother: boolean) => {
     setFormError(null);
     setFieldErrors({});
@@ -287,6 +372,24 @@ export function TransactionForm({
           >
             {formError}
           </div>
+        ) : null}
+
+        {mode === 'create' ? (
+          <ReceiptScannerPanel
+            accounts={availableAccounts}
+            categories={allCategories}
+            currentAmount={amount}
+            defaultExpanded={autoOpenScanner}
+            onParsed={handleApplyScannedReceipt}
+            onSelectAmount={(val) => {
+              setAmount(val);
+              setFieldErrors((prev) => ({ ...prev, amount: [] }));
+            }}
+            onSelectNote={(val) => {
+              setNote(val);
+              setFieldErrors((prev) => ({ ...prev, note: [] }));
+            }}
+          />
         ) : null}
 
         {/* Segmented Type Control */}

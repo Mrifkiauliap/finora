@@ -27,6 +27,47 @@ export const CHANGELOG_CHANGE_LABELS: Record<ChangelogChangeType, string> = {
 
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: '1.5.0',
+    date: '2026-12-22',
+    title: 'Scan Struk & Screenshot Otomatis 100% Lokal (PaddleOCR)',
+    summary:
+      'Menambahkan pemindai struk belanja dan tangkapan layar pembayaran berbasis PaddleOCR PP-OCRv6 yang berjalan sepenuhnya di perangkat tanpa server eksternal, lengkap dengan parser format Indonesia.',
+    highlights: [
+      'PaddleOCR PP-OCRv6 Lokal',
+      'Upload, Kamera & Ctrl+V',
+      'Parser Struk Indonesia',
+      'Anti-Double Counting Admin',
+      'Chip Koreksi Nominal',
+      'Cache Offline On-Demand',
+    ],
+    changes: [
+      {
+        type: 'added',
+        title: 'Scan Struk & Screenshot dengan PaddleOCR Lokal',
+        description:
+          'Fitur baru di halaman Catat Transaksi dan Ctrl+K untuk membaca struk kasir serta screenshot m-Banking/e-Wallet/QRIS melalui unggah gambar, foto kamera, tempel clipboard (Ctrl+V), atau drag & drop. Seluruh aset WASM dan model PP-OCRv6 Tiny (~6,4 MB) di-host lokal tanpa mengunggah gambar ke server.',
+      },
+      {
+        type: 'added',
+        title: 'Parser Khusus Format Struk & Pembayaran Indonesia',
+        description:
+          'Mendukung penggabungan baris 2D untuk struk kasir 2 kolom, pasangan label-nilai bertumpuk pada screenshot m-Banking, rekonsiliasi otomatis biaya admin transfer vs total all-in e-commerce, filter noise (NMID, token PLN, nomor HP, waktu WIB), deteksi tanggal lokal, serta pemetaan akun, metode pembayaran, dan kategori otomatis.',
+      },
+      {
+        type: 'improved',
+        title: 'Pratinjau Interaktif, Rotasi 90° & Chip Koreksi Cepat',
+        description:
+          'Pengguna dapat memutar foto struk miring 90° lalu memindai ulang, memilih kandidat nominal alternatif dengan satu klik, menambahkan ringkasan item ke catatan, dan meninjau teks mentah OCR. Gambar pratinjau tidak disimpan ke database.',
+      },
+      {
+        type: 'improved',
+        title: 'CSP WebAssembly Aman & Cache Offline On-Demand',
+        description:
+          'Menambahkan izin CSP wasm-unsafe-eval (tetap tanpa unsafe-eval di produksi) serta meng-cache aset OCR secara otomatis saat fitur pertama kali digunakan agar install awal PWA tetap ringan.',
+      },
+    ],
+  },
+  {
     version: '1.4.1',
     date: '2026-12-14',
     title: 'Tampilan Lebih Tenang, Pintasan Lebih Cepat & Resmi Open Source',

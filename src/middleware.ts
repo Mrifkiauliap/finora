@@ -17,8 +17,8 @@ function buildCspHeader(nonce: string, request: NextRequest): string {
   const proto = request.headers.get('x-forwarded-proto') ?? request.nextUrl.protocol.replace(':', '');
 
   const scriptSrc = isDev
-    ? `'self' 'nonce-${nonce}' 'unsafe-eval'`
-    : `'self' 'nonce-${nonce}' 'strict-dynamic'`;
+    ? `'self' 'nonce-${nonce}' 'unsafe-eval' 'wasm-unsafe-eval'`
+    : `'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'`;
 
   const directives = [
     `default-src 'self'`,
@@ -64,7 +64,7 @@ export function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      source: '/((?!_next/static|_next/image|favicon.ico|icons/|sw.js|og-image.png|sitemap.xml|robots.txt).*)',
+      source: '/((?!_next/static|_next/image|favicon.ico|icons/|ocr/|sw.js|og-image.png|sitemap.xml|robots.txt).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         { type: 'header', key: 'purpose', value: 'prefetch' },

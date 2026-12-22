@@ -25,6 +25,7 @@ import {
   Plus,
   RefreshCw,
   Repeat,
+  ScanLine,
   Search,
   Settings,
   Sun,
@@ -256,6 +257,14 @@ export function CommandPalette({
         icon: Plus,
         shortcut: 'N',
         onSelect: () => router.push('/app/transactions/new'),
+      },
+      {
+        id: 'quick-scan-receipt',
+        group: 'Aksi Cepat',
+        label: 'Scan Struk / Screenshot',
+        keywords: ['scan', 'struk', 'ocr', 'screenshot', 'ss', 'nota', 'foto', 'bukti'],
+        icon: ScanLine,
+        onSelect: () => router.push('/app/transactions/new?scan=1'),
       },
       {
         id: 'quick-import-csv',

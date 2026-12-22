@@ -33,12 +33,23 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  webpack(config) {
+  webpack(config, { isServer }) {
     // Hindari bug WasmHash (xxhash64) Webpack 5 pada Node.js v24 saat next build
     config.output = {
       ...config.output,
       hashFunction: 'sha256',
     };
+    if (!isServer) {
+      config.resolve = {
+        ...config.resolve,
+        fallback: {
+          ...(config.resolve?.fallback ?? {}),
+          fs: false,
+          path: false,
+          os: false,
+        },
+      };
+    }
     return config;
   },
   async headers() {

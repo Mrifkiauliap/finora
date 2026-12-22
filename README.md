@@ -4,11 +4,11 @@
 
 Seluruh catatan transaksi, kategori, anggaran bulanan, target tabungan, jadwal transaksi berulang, analitik, dan laporan disimpan secara lokal di browser pengguna menggunakan **IndexedDB (Dexie.js)**. Aplikasi ini dirancang tanpa registrasi wajib, tanpa autentikasi, tanpa database cloud, dan tanpa pengiriman data keuangan ke server pihak ketiga. **Vercel** berperan murni sebagai platform hosting dan distribusi aset aplikasi via HTTPS.
 
-> **Status Proyek Saat Ini**: **Sudah Diimplementasikan — v1.4.1 (`FinoraDB v3`)**. Aplikasi web progresif (PWA) berjalan penuh secara lokal tanpa backend, lengkap dengan spesifikasi arsitektur dan pengujian di direktori [`docs/`](./docs/00-overview/DOCUMENTATION_INDEX.md). Versi langsung: **https://finora.gentech.my.id**.
+> **Status Proyek Saat Ini**: **Sudah Diimplementasikan — v1.5.0 (`FinoraDB v3`)**. Aplikasi web progresif (PWA) berjalan penuh secara lokal tanpa backend, lengkap dengan spesifikasi arsitektur dan pengujian di direktori [`docs/`](./docs/00-overview/DOCUMENTATION_INDEX.md). Versi langsung: **https://finora.gentech.my.id**.
 
 ---
 
-## Fitur Utama (v1.4.1)
+## Fitur Utama (v1.5.0)
 
 - **Multi-Akun, Transfer, Admin Fee & Rekonsiliasi Saldo**: Kelola akun Bank, E-Wallet, Tunai, Kartu Kredit, dan Investasi lengkap dengan riwayat mutasi per akun (`/app/accounts/[id]`), transfer antar-akun, opsi biaya admin transfer pengeluaran, dan fitur **Sesuaikan Saldo**.
 - **Dashboard Command Center & Mode Tampilan UI**: Menampilkan Saldo Tersedia, **Safe-to-Spend** (+ batas belanja harian), **Skor Kesehatan Keuangan** 5 pilar berbasis standar perencana keuangan (`FinHealth`, `CFP/FPSB`, `OJK`, aturan `50/30/20`: Arus Kas, Tabungan, Dana Darurat 3–6 bln, Beban Utang ≤ 35%, dan Disiplin Anggaran), serta preferensi **Gaya Tampilan** (**Minimalis**, **Standar**, atau **Lengkap**) yang responsif di desktop maupun ponsel.
@@ -18,6 +18,7 @@ Seluruh catatan transaksi, kategori, anggaran bulanan, target tabungan, jadwal t
   - **Laporan** (`/app/reports`): ringkasan periode, filter per akun, cetak laporan A4 eksekutif, dan ekspor CSV aman (*formula-injection safe*).
   - **Tinjauan Bulanan** (`/app/review`): ringkasan eksekutif bulanan 1 halaman siap cetak PDF berisi perbandingan MoM, Skor Kesehatan, top 3 kategori pengeluaran, hari terboros, dan peringatan tagihan.
 - **Perencanaan & Deteksi Anomali Tagihan**: Anggaran bulanan, Target Tabungan (*earmark*), **Tagihan & Berulang** (`/app/recurring`) dengan deteksi jatuh tempo mendesak & lonjakan tagihan ≥ 25%, **Utang & Piutang** (`/app/debts`), serta **Kalender Keuangan** (`/app/calendar`).
+- **Scan Struk & Screenshot 100% Lokal (PaddleOCR PP-OCRv6)**: Unggah gambar, foto kamera, drag & drop, atau tempel langsung (`Ctrl+V`) untuk membaca struk belanja dan tangkapan layar m-Banking/e-Wallet/QRIS secara lokal di perangkat (tanpa upload server), lengkap dengan parser format Indonesia dan anti-double counting biaya admin.
 - **Transaksi, Aksi Massal, Pencarian Global & Impor CSV**: Pencatatan transaksi dengan keypad kalkulator nominal opsional, **Aksi Massal** (hapus, pindah akun, ubah kategori sekaligus), **Pencarian Global** data lokal langsung di `Ctrl+K`, serta **Impor CSV** (`/app/transactions/import`).
 - **Privasi, Enkripsi Backup & Integritas Data**: Kunci Aplikasi **PIN Lokal** 4–6 digit (`SHA-256` + auto-lock idle), **Privacy Mask**, **Backup/Restore JSON** dengan opsi enkripsi kata sandi **AES-256-GCM** (`.enc.json`), **Pemeriksaan & Perbaikan Otomatis Integritas Data**, serta **Sync P2P HP ↔ Laptop** via WebRTC + QR Code.
 

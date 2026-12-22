@@ -10,11 +10,16 @@ export default function NewTransactionPage() {
   const [defaultAccountId, setDefaultAccountId] = React.useState<string | undefined>(
     undefined
   );
+  const [autoOpenScanner, setAutoOpenScanner] = React.useState(false);
 
   React.useEffect(() => {
-    const param = new URLSearchParams(window.location.search).get('accountId');
+    const params = new URLSearchParams(window.location.search);
+    const param = params.get('accountId');
     if (param) {
       setDefaultAccountId(param);
+    }
+    if (params.get('scan') === '1') {
+      setAutoOpenScanner(true);
     }
   }, []);
 
@@ -24,5 +29,11 @@ export default function NewTransactionPage() {
     );
   }
 
-  return <TransactionForm mode="create" defaultAccountId={defaultAccountId} />;
+  return (
+    <TransactionForm
+      mode="create"
+      defaultAccountId={defaultAccountId}
+      autoOpenScanner={autoOpenScanner}
+    />
+  );
 }
