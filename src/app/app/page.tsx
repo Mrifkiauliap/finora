@@ -126,7 +126,7 @@ export default function DashboardPage() {
               aria-label="Bulan sebelumnya"
               onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
             </Button>
             <span className="px-3 text-sm font-semibold text-[var(--text-primary)] min-w-[136px] text-center capitalize">
               {formatIndonesianMonth(selectedMonth)}
@@ -137,7 +137,7 @@ export default function DashboardPage() {
               aria-label="Bulan berikutnya"
               onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </Button>
           </div>
 
@@ -149,7 +149,7 @@ export default function DashboardPage() {
               <Link
                 key={item.href}
                 href={item.href}
-                className="inline-flex items-center min-h-11 sm:min-h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] whitespace-nowrap transition-colors"
+                className="inline-flex items-center min-h-11 sm:min-h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] active:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] whitespace-nowrap transition-colors"
               >
                 {item.label}
               </Link>
@@ -159,7 +159,7 @@ export default function DashboardPage() {
 
         <Link
           href="/app/transactions/new"
-          className="hidden sm:inline-flex items-center gap-2 h-10 px-4 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm transition-colors shrink-0"
+          className="hidden sm:inline-flex items-center gap-2 h-10 px-4 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] active:scale-[0.985] shadow-xs font-semibold text-sm transition-[background-color,transform] duration-150 shrink-0"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
           Catat Transaksi
@@ -189,7 +189,7 @@ export default function DashboardPage() {
           <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/app/settings/backup"
-              className="h-9 px-3.5 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] text-xs font-semibold inline-flex items-center transition-colors"
+              className="min-h-[40px] sm:min-h-0 h-9 px-3.5 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] active:scale-[0.985] text-xs font-semibold inline-flex items-center transition-[background-color,transform] duration-150"
             >
               Backup Sekarang
             </Link>
@@ -206,7 +206,7 @@ export default function DashboardPage() {
 
       {/* Focal Ledger Hero (Saldo Tersedia) + Subordinate Monthly Flow Strip */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
-        <Card className="lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between bg-[var(--bg-surface)] border-[var(--border-subtle)]">
+        <Card className="lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between bg-[var(--bg-surface)] border-[var(--border-subtle)] border-t-2 border-t-[var(--accent-primary)] hero-emerald-glow">
           {loading ? (
             <div className="animate-pulse space-y-4">
               <div className="h-4 w-32 rounded bg-[var(--bg-elevated)]" />
@@ -483,7 +483,7 @@ export default function DashboardPage() {
               <Link
                 key={acc.id}
                 href={`/app/accounts/${acc.id}`}
-                className="group min-w-[205px] shrink-0 snap-start sm:min-w-0 flex items-center gap-3 p-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--border-control)] transition-colors"
+                className="group min-w-[205px] shrink-0 snap-start sm:min-w-0 flex items-center gap-3 p-3 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] hover:shadow-[var(--card-shadow-hover)] active:scale-[0.99] transition-[border-color,background-color,box-shadow,transform] duration-150"
               >
                 <div
                   className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"

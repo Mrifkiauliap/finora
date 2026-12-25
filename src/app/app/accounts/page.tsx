@@ -395,12 +395,13 @@ export default function AccountsPage() {
             <button
               key={val}
               type="button"
+              aria-pressed={filterTab === val}
               onClick={() => setFilterTab(val)}
               className={cn(
-                'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer',
+                'min-h-10 sm:min-h-0 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors active:scale-[0.985] cursor-pointer',
                 filterTab === val
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)] font-semibold'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)] font-semibold shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]/60'
               )}
             >
               {label}
@@ -433,12 +434,15 @@ export default function AccountsPage() {
           onAction={filterTab === 'archived' ? undefined : openCreateAccount}
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredAccounts.map((acc) => (
-            <Card key={acc.id} className="flex flex-col justify-between gap-4 hover:border-[var(--accent-primary)]/50 transition-colors">
+            <Card
+              key={acc.id}
+              className="flex flex-col justify-between gap-4 hover:border-[var(--border-strong)] hover:shadow-[var(--card-shadow-hover)] transition-[border-color,box-shadow] duration-150"
+            >
               <Link
                 href={`/app/accounts/${acc.id}`}
-                className="block space-y-3 group focus-visible:outline-none"
+                className="block space-y-3 group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-surface)]"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
@@ -513,14 +517,14 @@ export default function AccountsPage() {
                 ) : null}
               </Link>
 
-              <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+              <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
                 <Link
                   href={`/app/accounts/${acc.id}`}
-                  className="text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] tabular-nums inline-flex items-center gap-1"
+                  className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] tabular-nums inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                 >
                   {acc.transactionCount} transaksi • Riwayat →
                 </Link>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-0.5 shrink-0">
                   {!acc.isArchived ? (
                     <Button
                       size="icon"

@@ -167,7 +167,7 @@ export function AppSidebar({ collapsed, onToggleCollapse }: AppSidebarProps = {}
           aria-label="Catat Transaksi"
           title={isCollapsed ? 'Catat Transaksi (N)' : undefined}
           className={cn(
-            'h-10 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm inline-flex items-center justify-center transition-colors duration-150',
+            'h-10 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] active:scale-[0.985] font-semibold text-sm inline-flex items-center justify-center shadow-xs transition-[background-color,transform] duration-150',
             isCollapsed ? 'w-10 px-0' : 'w-full px-3.5 gap-2'
           )}
         >
@@ -211,7 +211,7 @@ export function AppSidebar({ collapsed, onToggleCollapse }: AppSidebarProps = {}
                       aria-current={active ? 'page' : undefined}
                       title={isCollapsed ? item.label : undefined}
                       className={cn(
-                        'relative flex items-center rounded-[10px] text-sm transition-colors duration-150',
+                        'relative flex items-center rounded-[10px] text-sm transition-[background-color,color,transform] duration-150 active:scale-[0.99]',
                         isCollapsed
                           ? 'h-10 w-11 mx-auto justify-center px-0'
                           : 'h-9 gap-2.5 px-3',
@@ -223,10 +223,10 @@ export function AppSidebar({ collapsed, onToggleCollapse }: AppSidebarProps = {}
                       {active ? (
                         <span
                           aria-hidden="true"
-                          className="absolute left-0 top-2 bottom-2 w-[2px] rounded-r bg-[var(--accent-primary)]"
+                          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
                         />
                       ) : null}
-                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" strokeWidth={1.75} />
+                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" strokeWidth={active ? 2 : 1.75} />
                       <span className={isCollapsed ? 'sr-only' : 'truncate'}>{item.label}</span>
                     </Link>
                   </li>

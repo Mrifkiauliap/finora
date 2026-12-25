@@ -252,3 +252,53 @@ export async function factoryResetDatabase(
     return mapDexieError(error);
   }
 }
+
+/**
+ * Menghapus seluruh riwayat transaksi (dan opsional transfer antar-akun) tanpa menghapus
+ * akun, kategori, anggaran, target tabungan, jadwal tagihan berulang, utang/piutang, maupun pengaturan.
+ */
+export async function clearTransactionsOnly(
+  confirmationText: string,
+  options: { includeTransfers?: boolean } = { includeTransfers: false },
+  database: FinoraDatabase = db
+): Promise<ServiceResult<{ deletedTransactions: number; deletedTransfers: number }>> {
+  if (confirmationText.trim() !== 'HAPUS TRANSAKSI') {
+    return err(
+      'VALIDATION_ERROR',
+      'Konfirmasi tidak cocok. Ketik "HAPUS TRANSAKSI" dengan huruf kapital untuk menghapus seluruh transaksi.',
+      { confirmationText: ['Ketik HAPUS TRANSAKSI untuk mengonfirmasi.'] }
+    );
+  }
+
+  try {
+    const includeTransfers = Boolean(options.includeTransfers);
+    const result = await database.transaction(
+      'rw',
+      [database.transactions, database.accountTransfers, database.debtPayments],
+      async () => {
+        const deletedTransactions = await database.transactions.count();
+        const deletedTransfers = includeTransfers
+          ? await database.accountTransfers.count()
+          : 0;
+
+        await database.transactions.clear();
+
+        if (includeTransfers) {
+          await database.accountTransfers.clear();
+        }
+
+        // Putuskan tautan transactionId pada riwayat pembayaran utang/piutang agar tidak ada referensi yatim.
+        await database.debtPayments.toCollection().modify((payment) => {
+          if (payment.transactionId !== null) {
+            payment.transactionId = null;
+          }
+        });
+
+        return { deletedTransactions, deletedTransfers };
+      }
+    );
+    return ok(result);
+  } catch (error) {
+    return mapDexieError(error);
+  }
+}

@@ -83,7 +83,7 @@ export function TopHeader({
         <Link
           href="/"
           aria-label="Halaman Utama Finora"
-          className="lg:hidden shrink-0"
+          className="lg:hidden shrink-0 rounded-lg"
         >
           <FinoraLogo size={32} className="rounded-lg" />
         </Link>
@@ -97,7 +97,7 @@ export function TopHeader({
           type="button"
           onClick={() => onOpenCommand?.()}
           aria-label="Cari perintah atau fitur Finora"
-          className="hidden sm:inline-flex items-center h-9 px-3 rounded-[10px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-control)] gap-2.5 transition-colors"
+          className="hidden sm:inline-flex items-center h-9 px-3 rounded-[10px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-control)] hover:bg-[var(--bg-surface-hover)] active:scale-[0.985] gap-2.5 transition-[background-color,border-color,color,transform] duration-150"
         >
           <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>Cari perintah...</span>
@@ -174,14 +174,14 @@ export function TopHeader({
         <Link
           href="/app/transactions/new"
           aria-label="Catat Transaksi Baru"
-          className="inline-flex sm:hidden items-center justify-center h-11 w-11 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] transition-colors"
+          className="inline-flex sm:hidden items-center justify-center h-11 w-11 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] active:scale-95 shadow-xs transition-[background-color,transform] duration-150"
         >
           <Plus className="w-4 h-4" aria-hidden="true" strokeWidth={2.25} />
         </Link>
 
         <Link
           href="/app/transactions/new"
-          className="hidden sm:inline-flex lg:hidden items-center gap-1.5 h-10 px-3.5 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm transition-colors"
+          className="hidden sm:inline-flex lg:hidden items-center gap-1.5 h-10 px-3.5 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] active:scale-[0.985] font-semibold text-sm shadow-xs transition-[background-color,transform] duration-150"
         >
           <Plus className="w-4 h-4" aria-hidden="true" strokeWidth={2.25} />
           Catat

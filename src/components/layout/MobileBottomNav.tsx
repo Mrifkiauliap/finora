@@ -182,7 +182,7 @@ export function MobileBottomNav() {
     <>
       <nav
         aria-label="Navigasi Mobile"
-        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--bg-surface)] border-t border-[var(--border-subtle)] pb-[env(safe-area-inset-bottom)]"
+        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--bg-surface)]/95 border-t border-[var(--border-subtle)] pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-5 items-stretch h-16 px-1">
           {BOTTOM_BAR_ITEMS.map((item) => {
@@ -194,7 +194,7 @@ export function MobileBottomNav() {
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'relative flex flex-col items-center justify-center gap-1 min-h-[48px] text-[11px] rounded-lg transition-colors',
+                  'relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[11px] rounded-lg transition-[color,transform] duration-150 active:scale-95',
                   active
                     ? 'text-[var(--accent-primary)] font-semibold'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'
@@ -203,10 +203,17 @@ export function MobileBottomNav() {
                 {active ? (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-[2px] rounded-b bg-[var(--accent-primary)]"
+                    className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-[2.5px] rounded-b-full bg-[var(--accent-primary)]"
                   />
                 ) : null}
-                <Icon className="w-5 h-5" aria-hidden="true" strokeWidth={1.75} />
+                <span
+                  className={cn(
+                    'inline-flex items-center justify-center w-10 h-7 rounded-full transition-colors',
+                    active ? 'bg-[var(--brand-subtle)]' : ''
+                  )}
+                >
+                  <Icon className="w-[19px] h-[19px]" aria-hidden="true" strokeWidth={active ? 2 : 1.75} />
+                </span>
                 <span>{item.label}</span>
               </Link>
             );
@@ -217,7 +224,7 @@ export function MobileBottomNav() {
             onClick={() => setMenuOpen(true)}
             aria-expanded={menuOpen}
             className={cn(
-              'relative flex flex-col items-center justify-center gap-1 min-h-[48px] text-[11px] rounded-lg transition-colors',
+              'relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[11px] rounded-lg transition-[color,transform] duration-150 active:scale-95',
               isMoreActive
                 ? 'text-[var(--accent-primary)] font-semibold'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'
@@ -226,10 +233,17 @@ export function MobileBottomNav() {
             {isMoreActive ? (
               <span
                 aria-hidden="true"
-                className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-[2px] rounded-b bg-[var(--accent-primary)]"
+                className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-[2.5px] rounded-b-full bg-[var(--accent-primary)]"
               />
             ) : null}
-            <MoreHorizontal className="w-5 h-5" aria-hidden="true" strokeWidth={1.75} />
+            <span
+              className={cn(
+                'inline-flex items-center justify-center w-10 h-7 rounded-full transition-colors',
+                isMoreActive ? 'bg-[var(--brand-subtle)]' : ''
+              )}
+            >
+              <MoreHorizontal className="w-[19px] h-[19px]" aria-hidden="true" strokeWidth={isMoreActive ? 2 : 1.75} />
+            </span>
             <span>Lainnya</span>
           </button>
         </div>
@@ -237,8 +251,8 @@ export function MobileBottomNav() {
 
       <DialogPrimitive.Root open={menuOpen} onOpenChange={setMenuOpen}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-slate-950/60" />
-          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] rounded-t-2xl bg-[var(--bg-popover)] border-t border-[var(--border-subtle)] shadow-[var(--overlay-shadow)] flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]">
+          <DialogPrimitive.Overlay className="finora-overlay-in fixed inset-0 z-50 bg-slate-950/60" />
+          <DialogPrimitive.Content className="finora-sheet-up fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] rounded-t-2xl bg-[var(--bg-popover)] border-t border-[var(--border-subtle)] shadow-[var(--overlay-shadow)] flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]">
             <div
               aria-hidden="true"
               className="w-10 h-1 rounded-full bg-[var(--border-control)]/50 mx-auto mt-3 shrink-0"
@@ -255,7 +269,7 @@ export function MobileBottomNav() {
               </div>
               <DialogPrimitive.Close
                 aria-label="Tutup menu aplikasi"
-                className="h-11 w-11 rounded-[10px] inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] shrink-0"
+                className="h-11 w-11 -mr-1.5 rounded-[10px] inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] active:scale-95 transition-colors shrink-0"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </DialogPrimitive.Close>
@@ -278,7 +292,7 @@ export function MobileBottomNav() {
                           aria-current={active ? 'page' : undefined}
                           onClick={() => setMenuOpen(false)}
                           className={cn(
-                            'relative flex items-center gap-3.5 px-2.5 py-2.5 -mx-2.5 rounded-xl transition-colors',
+                            'relative flex items-center gap-3.5 px-2.5 py-2.5 -mx-2.5 rounded-xl transition-colors active:bg-[var(--bg-elevated-hover)]',
                             active
                               ? 'bg-[var(--brand-subtle)]'
                               : 'hover:bg-[var(--bg-elevated)]'
@@ -307,7 +321,7 @@ export function MobileBottomNav() {
                             >
                               {item.label}
                             </p>
-                            <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
+                            <p className="text-xs text-[var(--text-secondary)] line-clamp-2 mt-0.5 leading-snug">
                               {item.description}
                             </p>
                           </div>

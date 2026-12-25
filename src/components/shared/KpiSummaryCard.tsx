@@ -74,10 +74,10 @@ export function KpiSummaryCard({
               }
               masked={masked}
               size="lg"
-              className="text-lg sm:text-xl font-bold tracking-tight"
+              className="text-base sm:text-lg xl:text-xl font-bold tracking-tight"
             />
           ) : (
-            <span className="tabular-nums text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)]">
+            <span className="tabular-nums whitespace-nowrap text-base sm:text-lg xl:text-xl font-bold tracking-tight text-[var(--text-primary)]">
               {formattedValue ?? '-'}
             </span>
           )}

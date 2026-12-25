@@ -587,20 +587,20 @@ export function CommandPalette({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-slate-950/65" />
+        <DialogPrimitive.Overlay className="finora-overlay-in fixed inset-0 z-50 bg-slate-950/65" />
         <DialogPrimitive.Content
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             inputRef.current?.focus();
           }}
-          className="fixed z-50 left-1/2 top-[15%] sm:top-[20%] -translate-x-1/2 w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-[var(--bg-popover)] border border-[var(--border-subtle)] shadow-[var(--overlay-shadow)] overflow-hidden"
+          className="finora-palette-in fixed z-50 left-1/2 top-[12%] sm:top-[18%] -translate-x-1/2 w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-[var(--bg-popover)] border border-[var(--border-strong)] shadow-[var(--overlay-shadow)] overflow-hidden"
         >
           <DialogPrimitive.Title className="sr-only">Command Palette</DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">
             Cari fitur atau jalankan perintah cepat Finora.
           </DialogPrimitive.Description>
 
-          <div className="flex items-center gap-2.5 px-3.5 h-12 border-b border-[var(--border-subtle)]">
+          <div className="flex items-center gap-2.5 px-3.5 h-13 border-b border-[var(--border-subtle)] transition-[box-shadow,background-color] focus-within:bg-[var(--bg-surface)] focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--accent-primary)]/45">
             <Search className="w-4 h-4 text-[var(--text-secondary)] shrink-0" aria-hidden="true" />
             <input
               ref={inputRef}
@@ -622,7 +622,7 @@ export function CommandPalette({
             <button
               type="button"
               onClick={() => onOpenChange(false)}
-              className="px-2 py-0.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+              className="min-h-8 px-2.5 py-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer shrink-0 transition-colors"
             >
               Esc
             </button>

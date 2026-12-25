@@ -167,12 +167,18 @@ export function CashflowSankeyChart({
                     aria-label={`${link.sourceLabel} ke ${link.targetLabel}: ${
                       masked ? 'Nominal disembunyikan' : formatIdr(link.amount)
                     }`}
-                    className="transition-opacity duration-150 cursor-pointer focus:outline-none"
+                    className="transition-opacity duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
                     onMouseEnter={() => handleLinkActivate(link)}
                     onMouseLeave={() => setActiveFlow(null)}
                     onFocus={() => handleLinkActivate(link)}
                     onBlur={() => setActiveFlow(null)}
                     onClick={() => handleLinkActivate(link)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleLinkActivate(link);
+                      }
+                    }}
                   />
                 );
               })}
@@ -190,12 +196,18 @@ export function CashflowSankeyChart({
                   aria-label={`${node.label}: ${
                     masked ? 'Nominal disembunyikan' : formatIdr(node.amount)
                   }`}
-                  className="cursor-pointer focus:outline-none"
+                  className="cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
                   onMouseEnter={() => handleNodeActivate(node)}
                   onMouseLeave={() => setActiveFlow(null)}
                   onFocus={() => handleNodeActivate(node)}
                   onBlur={() => setActiveFlow(null)}
                   onClick={() => handleNodeActivate(node)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleNodeActivate(node);
+                    }
+                  }}
                 >
                   <rect
                     x={node.x}
@@ -204,6 +216,8 @@ export function CashflowSankeyChart({
                     height={node.height}
                     rx={4}
                     fill={node.color}
+                    stroke={isHighlighted ? 'var(--text-primary)' : 'none'}
+                    strokeWidth={isHighlighted ? 1.5 : 0}
                     opacity={isHighlighted ? 1 : 0.92}
                   />
                   <text
@@ -238,12 +252,18 @@ export function CashflowSankeyChart({
                 aria-label={`${layout.centerNode.label}: ${
                   masked ? 'Nominal disembunyikan' : formatIdr(layout.centerNode.amount)
                 }`}
-                className="cursor-pointer focus:outline-none"
+                className="cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
                 onMouseEnter={() => layout.centerNode && handleNodeActivate(layout.centerNode)}
                 onMouseLeave={() => setActiveFlow(null)}
                 onFocus={() => layout.centerNode && handleNodeActivate(layout.centerNode)}
                 onBlur={() => setActiveFlow(null)}
                 onClick={() => layout.centerNode && handleNodeActivate(layout.centerNode)}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && layout.centerNode) {
+                    e.preventDefault();
+                    handleNodeActivate(layout.centerNode);
+                  }
+                }}
               >
                 <rect
                   x={layout.centerNode.x}
@@ -268,12 +288,18 @@ export function CashflowSankeyChart({
                   aria-label={`${node.label}: ${
                     masked ? 'Nominal disembunyikan' : formatIdr(node.amount)
                   }`}
-                  className="cursor-pointer focus:outline-none"
+                  className="cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
                   onMouseEnter={() => handleNodeActivate(node)}
                   onMouseLeave={() => setActiveFlow(null)}
                   onFocus={() => handleNodeActivate(node)}
                   onBlur={() => setActiveFlow(null)}
                   onClick={() => handleNodeActivate(node)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleNodeActivate(node);
+                    }
+                  }}
                 >
                   <rect
                     x={node.x}
@@ -282,6 +308,8 @@ export function CashflowSankeyChart({
                     height={node.height}
                     rx={4}
                     fill={node.color}
+                    stroke={isHighlighted ? 'var(--text-primary)' : 'none'}
+                    strokeWidth={isHighlighted ? 1.5 : 0}
                     opacity={isHighlighted ? 1 : 0.92}
                   />
                   <text

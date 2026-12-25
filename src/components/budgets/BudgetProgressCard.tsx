@@ -82,12 +82,20 @@ export function BudgetProgressCard({
             aria-valuenow={Math.round(clampedPct)}
             aria-valuemin={0}
             aria-valuemax={100}
-            className="w-full h-2.5 rounded-full bg-[var(--bg-canvas)] border border-[var(--border-subtle)] overflow-hidden"
+            className="relative w-full h-2.5 rounded-full bg-[var(--bg-canvas)] border border-[var(--border-subtle)] overflow-hidden"
           >
             <div
               className={cn('h-full rounded-full transition-all duration-200', barColor)}
               style={{ width: `${clampedPct}%` }}
             />
+            {budget.warningThresholdPct >= 50 && budget.warningThresholdPct <= 95 ? (
+              <span
+                aria-hidden="true"
+                title={`Ambang peringatan ${budget.warningThresholdPct}%`}
+                className="absolute top-0 bottom-0 w-[2px] bg-[var(--text-primary)]/35 pointer-events-none"
+                style={{ left: `${budget.warningThresholdPct}%` }}
+              />
+            ) : null}
           </div>
 
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">

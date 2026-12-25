@@ -118,10 +118,10 @@ export function CalculatorKeypadSheet({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs" />
+        <DialogPrimitive.Overlay className="finora-overlay-in fixed inset-0 z-50 bg-slate-950/55" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className="fixed inset-x-0 bottom-0 sm:inset-auto sm:left-1/2 sm:bottom-6 sm:-translate-x-1/2 z-50 w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl bg-[var(--bg-popover)] border-t sm:border border-[var(--border-subtle)] shadow-[var(--overlay-shadow)] overflow-hidden pb-[env(safe-area-inset-bottom)]"
+          className="finora-sheet-up fixed inset-x-0 bottom-0 sm:inset-auto sm:left-1/2 sm:bottom-6 sm:-translate-x-1/2 z-50 w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl bg-[var(--bg-popover)] border-t sm:border border-[var(--border-subtle)] shadow-[var(--overlay-shadow)] overflow-hidden pb-[env(safe-area-inset-bottom)]"
         >
           {/* Drag Handle (Mobile) */}
           <div
@@ -130,15 +130,15 @@ export function CalculatorKeypadSheet({
           />
 
           {/* Header */}
-          <div className="px-4 pt-3 pb-2 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
+          <div className="px-4 pt-2.5 pb-2 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
             <DialogPrimitive.Title className="text-sm font-semibold text-[var(--text-primary)] truncate">
               {title}
             </DialogPrimitive.Title>
             <DialogPrimitive.Close
               aria-label="Tutup kalkulator nominal"
-              className="h-8 w-8 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+              className="h-10 w-10 sm:h-8 sm:w-8 -mr-1 rounded-lg inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] active:scale-95 transition-colors cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </DialogPrimitive.Close>
           </div>
 

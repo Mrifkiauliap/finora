@@ -214,7 +214,7 @@ export default function TransactionsPage() {
     [accounts]
   );
 
-  const visibleItems = result?.items ?? [];
+  const visibleItems = React.useMemo(() => result?.items ?? [], [result?.items]);
   const allVisibleSelected =
     visibleItems.length > 0 && visibleItems.every((item) => selectedIds.has(item.id));
 
@@ -654,7 +654,7 @@ export default function TransactionsPage() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-secondary)]">
-                    <th className="py-3.5 pl-4 pr-2 w-10">
+                    <th className="py-3 pl-3.5 pr-1.5 w-9">
                       <input
                         type="checkbox"
                         aria-label="Pilih semua transaksi di halaman ini"
@@ -663,13 +663,12 @@ export default function TransactionsPage() {
                         className="h-4 w-4 rounded accent-[var(--accent-primary)] cursor-pointer"
                       />
                     </th>
-                    <th className="py-3.5 px-4">Tanggal</th>
-                    <th className="py-3.5 px-4">Kategori</th>
-                    <th className="py-3.5 px-4">Akun</th>
-                    <th className="py-3.5 px-4">Catatan</th>
-                    <th className="py-3.5 px-4">Metode</th>
-                    <th className="py-3.5 px-4 text-right">Nominal</th>
-                    <th className="py-3.5 px-4 text-right">Aksi</th>
+                    <th className="py-3 px-2.5">Tanggal</th>
+                    <th className="py-3 px-2.5">Kategori</th>
+                    <th className="py-3 px-2.5">Akun &amp; Metode</th>
+                    <th className="py-3 px-2.5">Catatan</th>
+                    <th className="py-3 px-2.5 text-right">Nominal</th>
+                    <th className="py-3 pl-2 pr-3.5 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
@@ -684,7 +683,7 @@ export default function TransactionsPage() {
                             : 'hover:bg-[var(--bg-elevated)]/60 transition-colors'
                         }
                       >
-                        <td className="py-3.5 pl-4 pr-2">
+                        <td className="py-3 pl-3.5 pr-1.5">
                           <input
                             type="checkbox"
                             aria-label={`Pilih transaksi ${tx.categoryName} ${tx.date}`}
@@ -693,10 +692,10 @@ export default function TransactionsPage() {
                             className="h-4 w-4 rounded accent-[var(--accent-primary)] cursor-pointer"
                           />
                         </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
+                        <td className="py-3 px-2.5 whitespace-nowrap tabular-nums text-xs sm:text-sm text-[var(--text-secondary)]">
                           {formatIndonesianDate(tx.date)}
                         </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-2.5">
                         <CategoryBadge
                           name={tx.categoryName}
                           icon={tx.categoryIcon}
@@ -705,8 +704,8 @@ export default function TransactionsPage() {
                           size="sm"
                         />
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-xs font-medium text-[var(--text-primary)]">
-                        <span className="inline-flex items-center gap-1.5">
+                      <td className="py-3 px-2.5 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
                           <span
                             className="w-2 h-2 rounded-full shrink-0"
                             style={{ backgroundColor: tx.accountColor }}
@@ -714,14 +713,14 @@ export default function TransactionsPage() {
                           />
                           {tx.accountName}
                         </span>
+                        <span className="block text-[11px] text-[var(--text-secondary)] pl-3.5">
+                          {PAYMENT_METHOD_LABELS[tx.paymentMethod]}
+                        </span>
                       </td>
-                      <td className="py-3.5 px-4 max-w-xs truncate text-[var(--text-secondary)]">
+                      <td className="py-3 px-2.5 max-w-[140px] xl:max-w-[220px] truncate text-xs sm:text-sm text-[var(--text-secondary)]">
                         {tx.note || '-'}
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-xs text-[var(--text-secondary)]">
-                        {PAYMENT_METHOD_LABELS[tx.paymentMethod]}
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-right font-semibold">
+                      <td className="py-3 px-2.5 whitespace-nowrap text-right font-semibold">
                         <MoneyText
                           amount={tx.amount}
                           variant={tx.type}
@@ -729,14 +728,14 @@ export default function TransactionsPage() {
                           masked={isMasked}
                         />
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                      <td className="py-3 pl-2 pr-3.5 whitespace-nowrap text-right">
                         <div className="inline-flex items-center gap-1">
                           <Link
                             href={`/app/transactions/${tx.id}/edit`}
                             aria-label={`Ubah transaksi ${tx.categoryName}`}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] transition-colors"
                           >
-                            <Pencil className="w-4 h-4" />
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
                           </Link>
                           <Button
                             variant="ghost"
@@ -744,7 +743,7 @@ export default function TransactionsPage() {
                             aria-label={`Hapus transaksi ${tx.categoryName}`}
                             onClick={() => setDeleteTarget(tx)}
                           >
-                            <Trash2 className="w-4 h-4 text-[var(--status-danger-text)]" />
+                            <Trash2 className="w-4 h-4 text-[var(--status-danger-text)]" aria-hidden="true" />
                           </Button>
                         </div>
                       </td>
@@ -812,13 +811,13 @@ export default function TransactionsPage() {
                       masked={isMasked}
                       className="font-bold block"
                     />
-                    <div className="inline-flex items-center gap-1">
+                    <div className="inline-flex items-center gap-1.5">
                       <Link
                         href={`/app/transactions/${tx.id}/edit`}
                         aria-label={`Ubah transaksi ${tx.categoryName}`}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)]"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] active:scale-95 transition-colors"
                       >
-                        <Pencil className="w-3.5 h-3.5" />
+                        <Pencil className="w-4 h-4" aria-hidden="true" />
                       </Link>
                       <Button
                         variant="ghost"
@@ -826,7 +825,7 @@ export default function TransactionsPage() {
                         aria-label={`Hapus transaksi ${tx.categoryName}`}
                         onClick={() => setDeleteTarget(tx)}
                       >
-                        <Trash2 className="w-3.5 h-3.5 text-[var(--status-danger-text)]" />
+                        <Trash2 className="w-4 h-4 text-[var(--status-danger-text)]" aria-hidden="true" />
                       </Button>
                     </div>
                   </div>

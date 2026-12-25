@@ -113,7 +113,7 @@ export function PublicNavbar() {
             onClick={handleToggleTheme}
             aria-label={theme === 'dark' ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}
             title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] hover:border-[var(--border-strong)] active:scale-95 transition-[background-color,border-color,color,transform] duration-150 cursor-pointer"
           >
             {theme === 'dark' ? (
               <Sun className="w-4 h-4" aria-hidden="true" />
@@ -124,7 +124,7 @@ export function PublicNavbar() {
 
           <Link
             href="/app"
-            className="inline-flex items-center gap-1.5 h-11 px-4 sm:px-5 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-xs sm:text-sm transition-colors"
+            className="inline-flex items-center gap-1.5 h-11 px-4 sm:px-5 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] active:scale-[0.985] font-semibold text-xs sm:text-sm shadow-xs transition-[background-color,transform] duration-150"
           >
             <span>Open My Finance</span>
             <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -137,7 +137,7 @@ export function PublicNavbar() {
             aria-expanded={mobileOpen}
             aria-controls="public-mobile-nav"
             aria-label={mobileOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
-            className="md:hidden inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
+            className="md:hidden inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] active:scale-95 transition-[background-color,transform] duration-150 cursor-pointer"
           >
             {mobileOpen ? (
               <X className="w-4 h-4" aria-hidden="true" />

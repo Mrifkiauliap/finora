@@ -96,12 +96,12 @@ export function CurrencyInput({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : helperText ? helperId : undefined}
           className={cn(
-            'w-full h-11 sm:h-10 pl-10 rounded-lg text-sm tabular-nums font-medium bg-[var(--bg-canvas)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] border transition-colors duration-150 disabled:opacity-50',
-            keypadEnabled ? 'pr-11' : 'pr-3.5',
+            'w-full h-11 sm:h-10 pl-10 rounded-lg text-sm tabular-nums font-medium bg-[var(--bg-canvas)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] border transition-[border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-surface)] disabled:opacity-50',
+            keypadEnabled ? 'pr-12 sm:pr-11' : 'pr-3.5',
             useMobileKeypadOnly ? 'cursor-pointer' : '',
             error
-              ? 'border-[var(--status-danger)]'
-              : 'border-[var(--border-control)] focus:border-[var(--accent-primary)]'
+              ? 'border-[var(--status-danger)] focus-visible:ring-[var(--status-danger)]'
+              : 'border-[var(--border-control)] hover:border-[var(--text-muted)] focus:border-[var(--accent-primary)] focus-visible:ring-[var(--accent-primary)]'
           )}
         />
         {keypadEnabled && !disabled ? (
@@ -110,7 +110,7 @@ export function CurrencyInput({
             aria-label={`Buka kalkulator nominal untuk ${label}`}
             title="Buka kalkulator nominal"
             onClick={() => setSheetOpen(true)}
-            className="absolute right-1.5 h-8 w-8 rounded-md flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--accent-primary)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
+            className="absolute right-1 h-9 w-9 sm:h-8 sm:w-8 rounded-md flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--accent-primary)] hover:bg-[var(--bg-elevated)] active:scale-95 transition-colors cursor-pointer"
           >
             <Calculator className="w-4 h-4" aria-hidden="true" />
           </button>

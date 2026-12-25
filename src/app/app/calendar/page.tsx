@@ -22,7 +22,6 @@ import { MoneyText } from '@/components/shared/MoneyText';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Input } from '@/components/ui/Input';
 import type { RecurringRuleView, TransactionView } from '@/db/types';
 import {
   buildMonthCalendarGrid,
@@ -239,7 +238,7 @@ export default function CalendarPage() {
         <Card className="p-4">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-[var(--text-secondary)]">Pemasukan Bulan Ini</p>
-            <TrendingUp className="w-4 h-4 text-[var(--status-success)]" />
+            <TrendingUp className="w-4 h-4 text-[var(--status-success)]" aria-hidden="true" />
           </div>
           <MoneyText
             amount={dataState?.txResult?.summary.totalIncome ?? 0}
@@ -253,7 +252,7 @@ export default function CalendarPage() {
         <Card className="p-4">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-[var(--text-secondary)]">Hari Paling Boros</p>
-            <Flame className="w-4 h-4 text-rose-500" />
+            <Flame className="w-4 h-4 text-[var(--status-danger-text)]" aria-hidden="true" />
           </div>
           {peakExpenseDay ? (
             <>
@@ -276,7 +275,7 @@ export default function CalendarPage() {
         <Card className="p-4">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-[var(--text-secondary)]">Jadwal Tagihan</p>
-            <CalendarClock className="w-4 h-4 text-amber-500" />
+            <CalendarClock className="w-4 h-4 text-[var(--status-warning)]" aria-hidden="true" />
           </div>
           <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)] mt-1">
             {totalScheduledBillsCount} jadwal

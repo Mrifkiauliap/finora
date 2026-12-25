@@ -266,12 +266,13 @@ export default function GoalsPage() {
             <button
               key={val}
               type="button"
+              aria-pressed={statusFilter === val}
               onClick={() => setStatusFilter(val)}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium cursor-pointer transition-colors',
+                'min-h-10 sm:min-h-0 px-3.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium cursor-pointer transition-colors active:scale-[0.985]',
                 statusFilter === val
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)] font-semibold'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)] font-semibold shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]/60'
               )}
             >
               {label}
@@ -280,7 +281,7 @@ export default function GoalsPage() {
         </div>
 
         <Button onClick={openCreate}>
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4" aria-hidden="true" />
           Buat Target
         </Button>
       </div>

@@ -162,14 +162,14 @@ export default function LandingPage() {
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
                   href="/app"
-                  className="inline-flex items-center gap-2 min-h-12 px-6 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm sm:text-base transition-colors"
+                  className="inline-flex items-center gap-2 min-h-12 px-6 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] active:scale-[0.985] shadow-xs font-semibold text-sm sm:text-base transition-[background-color,transform] duration-150"
                 >
                   <span>Open My Finance</span>
                   <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </Link>
                 <Link
                   href="/features"
-                  className="inline-flex items-center min-h-12 px-6 rounded-[10px] bg-[var(--bg-canvas)] text-[var(--text-primary)] border border-[var(--border-control)] hover:bg-[var(--bg-elevated)] font-medium text-sm sm:text-base transition-colors"
+                  className="inline-flex items-center min-h-12 px-6 rounded-[10px] bg-[var(--bg-canvas)] text-[var(--text-primary)] border border-[var(--border-control)] hover:bg-[var(--bg-elevated)] hover:border-[var(--text-muted)] active:scale-[0.985] font-medium text-sm sm:text-base transition-[background-color,border-color,transform] duration-150"
                 >
                   Explore Features
                 </Link>
@@ -526,14 +526,14 @@ export default function LandingPage() {
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link
               href="/app"
-              className="inline-flex items-center gap-2 min-h-12 px-6 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] font-semibold text-sm sm:text-base transition-colors"
+              className="inline-flex items-center gap-2 min-h-12 px-6 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] active:scale-[0.985] shadow-xs font-semibold text-sm sm:text-base transition-[background-color,transform] duration-150"
             >
               <span>Open My Finance</span>
               <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
             </Link>
             <Link
               href="/features"
-              className="inline-flex items-center min-h-12 px-6 rounded-[10px] bg-[var(--bg-canvas)] text-[var(--text-primary)] border border-[var(--border-control)] hover:bg-[var(--bg-elevated)] font-medium text-sm sm:text-base transition-colors"
+              className="inline-flex items-center min-h-12 px-6 rounded-[10px] bg-[var(--bg-canvas)] text-[var(--text-primary)] border border-[var(--border-control)] hover:bg-[var(--bg-elevated)] hover:border-[var(--text-muted)] active:scale-[0.985] font-medium text-sm sm:text-base transition-[background-color,border-color,transform] duration-150"
             >
               Explore Features
             </Link>

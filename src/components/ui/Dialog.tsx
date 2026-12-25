@@ -21,17 +21,17 @@ export function DialogContent({
 }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs" />
+      <DialogPrimitive.Overlay className="finora-overlay-in fixed inset-0 z-50 bg-slate-950/60" />
       <DialogPrimitive.Content
         className={cn(
-          'fixed z-50 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-[var(--bg-popover)] border border-[var(--border-subtle)] p-5 sm:p-6 shadow-[var(--overlay-shadow)]',
+          'finora-dialog-in fixed z-50 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-[var(--bg-popover)] border border-[var(--border-subtle)] p-5 sm:p-6 shadow-[var(--overlay-shadow)]',
           className
         )}
         {...props}
       >
         <div className="flex items-start justify-between gap-4 mb-4">
-          <div>
-            <DialogPrimitive.Title className="text-lg font-semibold text-[var(--text-primary)]">
+          <div className="min-w-0">
+            <DialogPrimitive.Title className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">
               {title}
             </DialogPrimitive.Title>
             {description ? (
@@ -42,9 +42,9 @@ export function DialogContent({
           </div>
           <DialogPrimitive.Close
             aria-label="Tutup dialog"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer"
+            className="inline-flex h-11 w-11 sm:h-9 sm:w-9 -mr-1.5 -mt-1 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] active:scale-95 transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </DialogPrimitive.Close>
         </div>
         {children}

@@ -343,23 +343,23 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
           <div
             key={toast.id}
             role="status"
-            className="pointer-events-auto flex items-center gap-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] px-4 py-3 text-sm text-[var(--text-primary)] shadow-[var(--overlay-shadow)]"
+            className="finora-toast-in pointer-events-auto flex items-center gap-3 rounded-xl bg-[var(--bg-popover)] border border-[var(--border-strong)] pl-3.5 pr-2 py-2.5 text-sm text-[var(--text-primary)] shadow-[var(--overlay-shadow)]"
           >
             {toast.tone === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--status-success)]" />
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--status-success)]" aria-hidden="true" />
             ) : toast.tone === 'error' ? (
-              <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--status-danger-text)]" />
+              <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--status-danger-text)]" aria-hidden="true" />
             ) : (
-              <Info className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
+              <Info className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
             )}
-            <span className="flex-1">{toast.message}</span>
+            <span className="flex-1 leading-snug">{toast.message}</span>
             <button
               type="button"
               aria-label="Tutup notifikasi"
               onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
-              className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="h-9 w-9 rounded-lg inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] active:scale-95 transition-colors cursor-pointer shrink-0"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         ))}

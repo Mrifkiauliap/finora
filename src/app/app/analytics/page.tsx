@@ -118,12 +118,13 @@ export default function AnalyticsPage() {
             <button
               key={val}
               type="button"
+              aria-pressed={preset === val}
               onClick={() => setPreset(val)}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium cursor-pointer',
+                'min-h-10 sm:min-h-0 px-3.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors active:scale-[0.985] cursor-pointer',
                 preset === val
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)] font-semibold'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)] font-semibold shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]/60'
               )}
             >
               {label}

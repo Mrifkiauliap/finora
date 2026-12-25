@@ -6,6 +6,7 @@ import {
   repairDataIntegrity,
   runDataIntegrityCheck,
 } from '@/services/integrityService';
+import { clearTransactionsOnly } from '@/services/settingsService';
 import {
   bulkDeleteTransactions,
   bulkUpdateTransactionsAccount,
@@ -201,5 +202,165 @@ describe('Bulk Transaction Actions & Data Integrity Service (fake-indexeddb)', (
     const fixedDebt = await db.debts.get('debt-mismatch-1');
     expect(fixedDebt?.paidAmount).toBe(500_000);
     expect(fixedDebt?.status).toBe('settled');
+  });
+
+  it('clearTransactionsOnly deletes transactions without removing bills, debts, categories, budgets, goals, or accounts', async () => {
+    const db = createTestDb();
+    await initializeApp('2026-12-02', db, { seedDemoOnFirstRun: false });
+
+    const txRes = await createTransaction(
+      {
+        type: 'expense',
+        amount: 55_000,
+        categoryId: 'cat-sys-food',
+        accountId: 'acc-sys-cash',
+        date: '2026-12-02',
+        note: 'Makan malam',
+        paymentMethod: 'cash',
+      },
+      db
+    );
+    expect(txRes.ok).toBe(true);
+    if (!txRes.ok) return;
+
+    await db.accountTransfers.add({
+      id: 'tr-keep-1',
+      fromAccountId: 'acc-sys-bank',
+      toAccountId: 'acc-sys-cash',
+      amount: 100_000,
+      adminFee: 0,
+      date: '2026-12-02',
+      note: 'Tarik tunai',
+      createdAt: '2026-12-02T00:00:00.000Z',
+      updatedAt: '2026-12-02T00:00:00.000Z',
+    });
+
+    await db.recurringTransactions.add({
+      id: 'rec-keep-1',
+      type: 'expense',
+      amount: 350_000,
+      categoryId: 'cat-sys-bills',
+      accountId: 'acc-sys-bank',
+      paymentMethod: 'bank_transfer',
+      note: 'Internet bulanan',
+      frequency: 'monthly',
+      interval: 1,
+      anchorDay: 1,
+      startDate: '2026-12-01',
+      endDate: null,
+      nextRunDate: '2027-01-01',
+      isActive: true,
+      lastGeneratedDate: '2026-12-01',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    });
+
+    await db.debts.add({
+      id: 'debt-keep-1',
+      personName: 'Rina',
+      direction: 'payable',
+      totalAmount: 200_000,
+      paidAmount: 55_000,
+      dueDate: '2026-12-20',
+      status: 'open',
+      note: 'Patungan',
+      createdAt: '2026-12-02T00:00:00.000Z',
+      updatedAt: '2026-12-02T00:00:00.000Z',
+    });
+    await db.debtPayments.add({
+      id: 'dp-keep-1',
+      debtId: 'debt-keep-1',
+      amount: 55_000,
+      date: '2026-12-02',
+      accountId: 'acc-sys-cash',
+      transactionId: txRes.data.id,
+      note: 'Cicilan 1',
+      createdAt: '2026-12-02T00:00:00.000Z',
+    });
+
+    await db.budgets.add({
+      id: 'bdg-keep-1',
+      categoryId: 'cat-sys-food',
+      month: '2026-12',
+      limitAmount: 1_500_000,
+      warningThresholdPct: 80,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    });
+
+    await db.financialGoals.add({
+      id: 'goal-keep-1',
+      name: 'Dana Darurat',
+      targetAmount: 5_000_000,
+      currentAmount: 500_000,
+      deadline: null,
+      status: 'active',
+      icon: 'target',
+      color: '#10B981',
+      note: '',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    });
+    await db.goalContributions.add({
+      id: 'gc-keep-1',
+      goalId: 'goal-keep-1',
+      amount: 500_000,
+      date: '2026-12-01',
+      note: 'Awal',
+      createdAt: '2026-12-01T00:00:00.000Z',
+    });
+
+    const accountsBefore = await db.accounts.count();
+    const categoriesBefore = await db.categories.count();
+
+    // Reject wrong keyword
+    const wrongRes = await clearTransactionsOnly('HAPUS', { includeTransfers: false }, db);
+    expect(wrongRes.ok).toBe(false);
+    expect(await db.transactions.count()).toBe(1);
+
+    // Clear transactions only (keep transfers)
+    const clearRes = await clearTransactionsOnly(
+      'HAPUS TRANSAKSI',
+      { includeTransfers: false },
+      db
+    );
+    expect(clearRes.ok).toBe(true);
+    if (clearRes.ok) {
+      expect(clearRes.data.deletedTransactions).toBe(1);
+      expect(clearRes.data.deletedTransfers).toBe(0);
+    }
+
+    expect(await db.transactions.count()).toBe(0);
+    expect(await db.accountTransfers.count()).toBe(1);
+    expect(await db.accounts.count()).toBe(accountsBefore);
+    expect(await db.categories.count()).toBe(categoriesBefore);
+    expect(await db.recurringTransactions.count()).toBe(1);
+    expect(await db.debts.count()).toBe(1);
+    expect(await db.debtPayments.count()).toBe(1);
+    expect(await db.budgets.count()).toBe(1);
+    expect(await db.financialGoals.count()).toBe(1);
+    expect(await db.goalContributions.count()).toBe(1);
+
+    // Debt payment keeps history intact with transactionId cleanly detached
+    const dp = await db.debtPayments.get('dp-keep-1');
+    expect(dp?.transactionId).toBeNull();
+
+    // Optional includeTransfers clears transfers as well
+    const clearWithTrRes = await clearTransactionsOnly(
+      'HAPUS TRANSAKSI',
+      { includeTransfers: true },
+      db
+    );
+    expect(clearWithTrRes.ok).toBe(true);
+    if (clearWithTrRes.ok) {
+      expect(clearWithTrRes.data.deletedTransfers).toBe(1);
+    }
+    expect(await db.accountTransfers.count()).toBe(0);
+
+    const integrityAfter = await runDataIntegrityCheck(db);
+    expect(integrityAfter.ok).toBe(true);
+    if (integrityAfter.ok) {
+      expect(integrityAfter.data.issues).toHaveLength(0);
+    }
   });
 });

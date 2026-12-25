@@ -257,7 +257,7 @@ export default function DebtsPage() {
         <Card className="p-4">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-[var(--text-secondary)]">Lewat Jatuh Tempo</p>
-            <AlertTriangle className="w-4 h-4 text-amber-500" />
+            <AlertTriangle className="w-4 h-4 text-[var(--status-warning)]" aria-hidden="true" />
           </div>
           <p className="text-lg font-semibold tabular-nums text-[var(--text-primary)] mt-1">
             {debtsState?.summary.overdueCount ?? 0} catatan
@@ -282,12 +282,13 @@ export default function DebtsPage() {
             <button
               key={val}
               type="button"
+              aria-pressed={filterTab === val}
               onClick={() => setFilterTab(val)}
               className={cn(
-                'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium cursor-pointer',
+                'min-h-10 sm:min-h-0 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors active:scale-[0.985] cursor-pointer',
                 filterTab === val
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)] font-semibold'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)] font-semibold shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]/60'
               )}
             >
               {label}
@@ -296,7 +297,7 @@ export default function DebtsPage() {
         </div>
 
         <Button onClick={openCreate}>
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4" aria-hidden="true" />
           Catat Utang / Piutang
         </Button>
       </div>

@@ -32,7 +32,7 @@ export function MoneyText({
       <span
         aria-label="Nominal disembunyikan"
         className={cn(
-          'tabular-nums select-none text-[var(--text-primary)]',
+          'tabular-nums whitespace-nowrap select-none text-[var(--text-primary)]',
           sizeClasses[size],
           className
         )}
@@ -56,7 +56,7 @@ export function MoneyText({
   }
 
   return (
-    <span className={cn('tabular-nums', sizeClasses[size], colorClass, className)}>
+    <span className={cn('tabular-nums whitespace-nowrap', sizeClasses[size], colorClass, className)}>
       {display}
     </span>
   );

@@ -18,7 +18,6 @@ import {
   Flame,
   RotateCcw,
   SlidersHorizontal,
-  TrendingUp,
 } from 'lucide-react';
 import { useAppContext } from '@/components/providers/AppProviders';
 import { CategoryIcon } from '@/components/shared/CategoryIcon';

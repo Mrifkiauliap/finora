@@ -397,27 +397,33 @@ export function TransactionForm({
           <span className="block text-sm font-medium text-[var(--text-primary)] mb-2">
             Tipe Transaksi
           </span>
-          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)]">
+          <div
+            role="group"
+            aria-label="Pilih tipe transaksi"
+            className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+          >
             <button
               type="button"
+              aria-pressed={type === 'expense'}
               onClick={() => handleTypeChange('expense')}
               className={cn(
-                'h-10 rounded-lg text-sm font-semibold transition-colors cursor-pointer',
+                'min-h-[44px] sm:min-h-0 h-10 rounded-lg text-sm font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.985] cursor-pointer',
                 type === 'expense'
-                  ? 'bg-[var(--danger-solid)] text-white'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--danger-solid)] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]/60'
               )}
             >
               Pengeluaran
             </button>
             <button
               type="button"
+              aria-pressed={type === 'income'}
               onClick={() => handleTypeChange('income')}
               className={cn(
-                'h-10 rounded-lg text-sm font-semibold transition-colors cursor-pointer',
+                'min-h-[44px] sm:min-h-0 h-10 rounded-lg text-sm font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.985] cursor-pointer',
                 type === 'income'
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)] shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]/60'
               )}
             >
               Pemasukan
@@ -505,12 +511,13 @@ export function TransactionForm({
                 <button
                   key={acc.id}
                   type="button"
+                  aria-pressed={accountId === acc.id}
                   onClick={() => handleAccountSelect(acc.id)}
                   className={cn(
-                    'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border transition-colors cursor-pointer',
+                    'inline-flex items-center gap-1.5 min-h-9 sm:min-h-7 px-3 sm:px-2.5 py-1 rounded-full text-xs border transition-colors active:scale-95 cursor-pointer',
                     accountId === acc.id
-                      ? 'bg-emerald-500/15 border-[var(--accent-primary)] text-[var(--accent-primary)] font-semibold'
-                      : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--brand-subtle)] border-[var(--accent-primary)] text-[var(--accent-primary)] font-semibold'
+                      : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
                   )}
                 >
                   <CategoryIcon name={acc.icon} className="w-3 h-3" />
@@ -552,12 +559,13 @@ export function TransactionForm({
                 <button
                   key={c.id}
                   type="button"
+                  aria-pressed={categoryId === c.id}
                   onClick={() => setCategoryId(c.id)}
                   className={cn(
-                    'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border transition-colors cursor-pointer',
+                    'inline-flex items-center gap-1.5 min-h-9 sm:min-h-7 px-3 sm:px-2.5 py-1 rounded-full text-xs border transition-colors active:scale-95 cursor-pointer',
                     categoryId === c.id
-                      ? 'bg-emerald-500/15 border-[var(--accent-primary)] text-[var(--accent-primary)] font-semibold'
-                      : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--brand-subtle)] border-[var(--accent-primary)] text-[var(--accent-primary)] font-semibold'
+                      : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
                   )}
                 >
                   <CategoryIcon name={c.icon} className="w-3 h-3" />
@@ -580,24 +588,26 @@ export function TransactionForm({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
+                aria-pressed={date === today}
                 onClick={() => setDate(today)}
                 className={cn(
-                  'px-2.5 py-0.5 rounded-full text-xs border cursor-pointer',
+                  'min-h-8 sm:min-h-6 px-2.5 py-0.5 rounded-full text-xs border transition-colors active:scale-95 cursor-pointer',
                   date === today
-                    ? 'bg-emerald-500/15 border-[var(--accent-primary)] text-[var(--accent-primary)] font-medium'
-                    : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                    ? 'bg-[var(--brand-subtle)] border-[var(--accent-primary)] text-[var(--accent-primary)] font-semibold'
+                    : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
                 )}
               >
                 Hari Ini
               </button>
               <button
                 type="button"
+                aria-pressed={date === yesterday}
                 onClick={() => setDate(yesterday)}
                 className={cn(
-                  'px-2.5 py-0.5 rounded-full text-xs border cursor-pointer',
+                  'min-h-8 sm:min-h-6 px-2.5 py-0.5 rounded-full text-xs border transition-colors active:scale-95 cursor-pointer',
                   date === yesterday
-                    ? 'bg-emerald-500/15 border-[var(--accent-primary)] text-[var(--accent-primary)] font-medium'
-                    : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                    ? 'bg-[var(--brand-subtle)] border-[var(--accent-primary)] text-[var(--accent-primary)] font-semibold'
+                    : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
                 )}
               >
                 Kemarin
@@ -651,7 +661,7 @@ export function TransactionForm({
               <span className="text-xs font-semibold text-[var(--text-primary)]">
                 Biaya Admin Transfer (Opsional)
               </span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {[
                   { label: 'Gratis', val: null },
                   { label: 'BI-FAST Rp 2.500', val: 2500 },
@@ -663,12 +673,13 @@ export function TransactionForm({
                     <button
                       key={preset.label}
                       type="button"
+                      aria-pressed={isChosen}
                       onClick={() => setAdminFee(preset.val)}
                       className={cn(
-                        'px-2.5 py-1 rounded-full text-[11px] border transition-colors cursor-pointer',
+                        'min-h-8 sm:min-h-7 px-2.5 py-1 rounded-full text-[11px] border transition-colors active:scale-95 cursor-pointer',
                         isChosen
-                          ? 'bg-emerald-500/15 border-[var(--accent-primary)] text-[var(--accent-primary)] font-semibold'
-                          : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          ? 'bg-[var(--brand-subtle)] border-[var(--accent-primary)] text-[var(--accent-primary)] font-semibold'
+                          : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
                       )}
                     >
                       {preset.label}

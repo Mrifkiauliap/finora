@@ -27,6 +27,47 @@ export const CHANGELOG_CHANGE_LABELS: Record<ChangelogChangeType, string> = {
 
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: '1.5.1',
+    date: '2026-12-25',
+    title: 'Optimasi UI/UX Menyeluruh, Pengaturan Baru & Hapus Transaksi Saja',
+    summary:
+      'Meningkatkan kalibrasi kontras WCAG AA, interaksi mikro, aksesibilitas keyboard, tata letak responsif Pengaturan, serta menghadirkan fitur Hapus Transaksi Saja tanpa menghapus tagihan, utang, kategori, anggaran, atau target.',
+    highlights: [
+      'Hapus Transaksi Saja',
+      'Desain Ulang Pengaturan',
+      'Kalibrasi Kontras WCAG AA',
+      'Skip Link & Fokus Keyboard',
+      'Animasi Overlay Halus',
+      'Perbaikan Layout 1280px & Mobile',
+    ],
+    changes: [
+      {
+        type: 'added',
+        title: 'Fitur Hapus Transaksi Saja di Zona Bahaya Pengaturan',
+        description:
+          'Menambahkan opsi Hapus Transaksi Saja berdampingan dengan Hapus Semua Data Lokal (dengan konfirmasi ketik "HAPUS TRANSAKSI" dan opsi opsional hapus transfer antar-akun). Akun & saldo awal, kategori, anggaran, target tabungan, jadwal tagihan berulang, utang/piutang, dan pengaturan tetap dipertahankan tanpa referensi yatim.',
+      },
+      {
+        type: 'improved',
+        title: 'Perombakan Tampilan Halaman Pengaturan Responsif',
+        description:
+          'Menata ulang halaman Pengaturan dengan ringkasan status 4 kolom, tab grid responsif (2x2 di ponsel, 4 kolom di tablet, sidebar lengket di desktop), indikator kuota penyimpanan lokal, serta kartu Zona Bahaya 2 kolom yang rapi di seluruh ukuran layar.',
+      },
+      {
+        type: 'improved',
+        title: 'Kalibrasi Token Warna, Kontras & Interaksi Mikro Anti-Slop',
+        description:
+          'Menyelaraskan token warna mode terang dan gelap (termasuk perbaikan kontras teks sekunder/muted dan penambahan token peringatan), custom select chevron, animasi masuk dialog/bottom-sheet/toast yang menghormati prefers-reduced-motion, indikator ambang peringatan pada kartu anggaran, serta penekanan visual pada kartu Saldo Tersedia.',
+      },
+      {
+        type: 'fixed',
+        title: 'Aksesibilitas Keyboard & Kerapian Layout Desktop/Mobile',
+        description:
+          'Menambahkan skip link ke konten utama, memperbaiki focus ring pada input error, kartu akun, dan diagram Sankey, mencegah pemotongan baris nominal Rp di kartu KPI, merapikan proporsi tabel Transaksi dan footer kartu Akun pada layar 1280px, serta menghapus tanda hubung panjang (em dash) di panel Scan Struk.',
+      },
+    ],
+  },
+  {
     version: '1.5.0',
     date: '2026-12-22',
     title: 'Scan Struk & Screenshot Otomatis 100% Lokal (PaddleOCR)',

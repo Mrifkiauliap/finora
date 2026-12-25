@@ -113,14 +113,14 @@ export function PinSecuritySection() {
     <>
       <Card>
         <CardHeader>
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[var(--brand-subtle)] border border-[var(--brand-soft)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
               <Lock className="w-4 h-4" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <CardTitle>Keamanan &amp; Kunci PIN Lokal</CardTitle>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Opsional: lindungi Finora dengan PIN 4–6 digit (disimpan sebagai hash SHA-256 lokal di perangkat Anda).
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                Lindungi Finora dengan PIN 4 hingga 6 digit yang disimpan sebagai hash SHA-256 lokal di perangkat Anda.
               </p>
             </div>
           </div>
@@ -132,14 +132,17 @@ export function PinSecuritySection() {
         {!isPinLockEnabled ? (
           <div className="space-y-4">
             <div className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-4 flex items-start gap-3">
-              <ShieldCheck className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+              <ShieldCheck
+                className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
               <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                 Kunci PIN bersifat opsional. Aktifkan bila Anda ingin meminta PIN setiap kali Finora dibuka atau setelah perangkat dibiarkan menganggur.
               </p>
             </div>
             <div className="flex justify-end">
-              <Button size="sm" onClick={() => openPinModal('enable')}>
-                <KeyRound className="w-4 h-4" />
+              <Button className="w-full sm:w-auto" onClick={() => openPinModal('enable')}>
+                <KeyRound className="w-4 h-4" aria-hidden="true" />
                 Aktifkan Kunci PIN
               </Button>
             </div>
@@ -172,13 +175,13 @@ export function PinSecuritySection() {
               </NativeSelect>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2">
               <Button size="sm" variant="secondary" onClick={lockAppNow}>
-                <Lock className="w-4 h-4" />
+                <Lock className="w-4 h-4" aria-hidden="true" />
                 Kunci Sekarang
               </Button>
               <Button size="sm" variant="outline" onClick={() => openPinModal('change')}>
-                <KeyRound className="w-4 h-4" />
+                <KeyRound className="w-4 h-4" aria-hidden="true" />
                 Ubah PIN
               </Button>
               <Button

@@ -248,34 +248,35 @@ export function ReceiptScannerPanel({
       onDragLeave={() => setDragging(false)}
       onDrop={handleDrop}
       className={cn(
-        'rounded-xl border transition-colors overflow-hidden',
+        'rounded-xl border transition-[border-color,background-color] duration-150 overflow-hidden',
         dragging
-          ? 'border-[var(--accent-primary)] bg-emerald-500/10'
+          ? 'border-dashed border-[var(--accent-primary)] bg-[var(--brand-subtle)]'
           : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)]'
       )}
     >
       <button
         type="button"
+        aria-expanded={expanded}
         onClick={() => setExpanded((v) => !v)}
-        className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left cursor-pointer hover:bg-[var(--bg-elevated)]/50 transition-colors"
+        className="w-full min-h-[52px] flex items-center justify-between gap-3 px-3.5 py-2.5 text-left cursor-pointer hover:bg-[var(--bg-elevated)]/60 active:bg-[var(--bg-elevated)] transition-colors"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-            <ScanLine className="w-4 h-4" />
+          <div className="w-8 h-8 rounded-lg bg-[var(--brand-subtle)] border border-[var(--brand-soft)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+            <ScanLine className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
               Scan Struk / Screenshot (Otomatis Isi)
             </div>
             <div className="text-[11px] text-[var(--text-secondary)] truncate">
-              Upload, foto, atau tekan Ctrl+V — 100% lokal di perangkat
+              Upload, foto, atau tekan Ctrl+V. 100% lokal di perangkat.
             </div>
           </div>
         </div>
         {expanded ? (
-          <ChevronUp className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+          <ChevronUp className="w-4 h-4 text-[var(--text-secondary)] shrink-0" aria-hidden="true" />
         ) : (
-          <ChevronDown className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+          <ChevronDown className="w-4 h-4 text-[var(--text-secondary)] shrink-0" aria-hidden="true" />
         )}
       </button>
 
@@ -296,7 +297,7 @@ export function ReceiptScannerPanel({
       />
 
       {expanded ? (
-        <div className="px-3.5 pb-3.5 pt-2 border-t border-[var(--border-subtle)] space-y-3">
+        <div className="px-3.5 pb-3.5 pt-3 border-t border-[var(--border-subtle)] space-y-3">
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
@@ -305,7 +306,7 @@ export function ReceiptScannerPanel({
               disabled={scanning}
               onClick={() => fileInputRef.current?.click()}
             >
-              <ImagePlus className="w-3.5 h-3.5 mr-1.5" />
+              <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
               Pilih Gambar / SS
             </Button>
             <Button
@@ -315,7 +316,7 @@ export function ReceiptScannerPanel({
               disabled={scanning}
               onClick={() => cameraInputRef.current?.click()}
             >
-              <Camera className="w-3.5 h-3.5 mr-1.5" />
+              <Camera className="w-3.5 h-3.5" aria-hidden="true" />
               Foto Struk
             </Button>
             <Button
@@ -325,13 +326,16 @@ export function ReceiptScannerPanel({
               disabled={scanning}
               onClick={() => void handleClipboardButton()}
             >
-              <ClipboardPaste className="w-3.5 h-3.5 mr-1.5" />
+              <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
               Tempel (Ctrl+V)
             </Button>
           </div>
 
-          <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-            <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+          <div className="flex items-start gap-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+            <ShieldCheck
+              className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
             <span>
               Diproses 100% lokal dengan PaddleOCR (PP-OCRv6). Gambar tidak pernah diunggah ke
               server atau disimpan ke database.
@@ -342,12 +346,22 @@ export function ReceiptScannerPanel({
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-primary)]" />
+                  <Loader2
+                    className="w-3.5 h-3.5 animate-spin text-[var(--accent-primary)]"
+                    aria-hidden="true"
+                  />
                   {progress.stage}
                 </span>
                 <span className="tabular-nums text-[var(--text-secondary)]">{progress.pct}%</span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-[var(--bg-canvas)] overflow-hidden">
+              <div
+                role="progressbar"
+                aria-label="Progres pemindaian OCR"
+                aria-valuenow={Math.min(100, Math.max(5, progress.pct))}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="h-1.5 w-full rounded-full bg-[var(--bg-canvas)] overflow-hidden"
+              >
                 <div
                   className="h-full bg-[var(--accent-primary)] transition-all duration-300"
                   style={{ width: `${Math.min(100, Math.max(5, progress.pct))}%` }}
@@ -372,6 +386,8 @@ export function ReceiptScannerPanel({
                 <img
                   src={previewUrl}
                   alt="Pratinjau struk"
+                  width={64}
+                  height={80}
                   className="w-16 h-20 object-cover rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] shrink-0"
                   style={{ transform: `rotate(${rotationDeg}deg)` }}
                 />
@@ -382,23 +398,23 @@ export function ReceiptScannerPanel({
                         ? `Terbaca • ${Math.round(lastResult.confidence * 100)}% yakin`
                         : 'Pratinjau Gambar'}
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={handleRotateAndRescan}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                        className="inline-flex items-center gap-1 min-h-8 sm:min-h-7 px-2.5 py-1 rounded-md text-[11px] font-medium border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] active:scale-95 transition-colors cursor-pointer"
                         title="Putar 90° & pindai ulang"
                       >
-                        <RotateCw className="w-3 h-3" />
+                        <RotateCw className="w-3 h-3" aria-hidden="true" />
                         Putar
                       </button>
                       <button
                         type="button"
                         onClick={handleClear}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--status-danger-text)] cursor-pointer"
+                        className="inline-flex items-center gap-1 min-h-8 sm:min-h-7 px-2.5 py-1 rounded-md text-[11px] font-medium border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--status-danger-text)] hover:bg-red-500/10 active:scale-95 transition-colors cursor-pointer"
                         title="Hapus pratinjau"
                       >
-                        <X className="w-3 h-3" />
+                        <X className="w-3 h-3" aria-hidden="true" />
                         Hapus
                       </button>
                     </div>
@@ -406,11 +422,11 @@ export function ReceiptScannerPanel({
 
                   {lastResult ? (
                     <div className="flex flex-wrap gap-1.5 text-[11px]">
-                      <span className="px-2 py-0.5 rounded-full bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-secondary)] tabular-nums">
                         {lastResult.engineLabel} • {(lastResult.durationMs / 1000).toFixed(1)} dtk
                       </span>
                       {lastResult.parsed.date ? (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-[var(--accent-primary)] font-medium">
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--brand-subtle)] border border-[var(--brand-soft)] text-[var(--accent-primary)] font-medium">
                           {formatIndonesianDate(lastResult.parsed.date)}
                         </span>
                       ) : null}
@@ -429,7 +445,7 @@ export function ReceiptScannerPanel({
                         </span>
                       ) : null}
                       {lastResult.parsed.adminFee ? (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-[var(--status-warning-text)] font-medium tabular-nums">
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/25 text-[var(--status-warning-text)] font-medium tabular-nums">
                           Admin {formatIdr(lastResult.parsed.adminFee)}
                         </span>
                       ) : null}
@@ -450,16 +466,17 @@ export function ReceiptScannerPanel({
                         <button
                           key={`${cand.amount}-${cand.label}`}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => onSelectAmount(cand.amount)}
                           className={cn(
-                            'px-2.5 py-1 rounded-full text-[11px] tabular-nums border transition-colors cursor-pointer',
+                            'min-h-9 sm:min-h-7 px-2.5 py-1 rounded-full text-[11px] tabular-nums border transition-colors active:scale-95 cursor-pointer',
                             active
                               ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)] border-[var(--accent-primary)] font-semibold'
                               : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]'
                           )}
                         >
                           {formatIdr(cand.amount)}{' '}
-                          <span className={active ? 'opacity-80' : 'text-[var(--text-secondary)]'}>
+                          <span className={active ? 'opacity-85' : 'text-[var(--text-secondary)]'}>
                             ({cand.label})
                           </span>
                         </button>
@@ -476,7 +493,7 @@ export function ReceiptScannerPanel({
                     <button
                       type="button"
                       onClick={() => onSelectNote(lastResult.parsed.suggestedNote)}
-                      className="px-2 py-0.5 rounded-full text-[11px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-primary)] cursor-pointer truncate max-w-[200px]"
+                      className="min-h-8 sm:min-h-7 px-2.5 py-0.5 rounded-full text-[11px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-primary)] active:scale-95 transition-colors cursor-pointer truncate max-w-[200px]"
                     >
                       Ringkas
                     </button>
@@ -484,7 +501,7 @@ export function ReceiptScannerPanel({
                   <button
                     type="button"
                     onClick={() => onSelectNote(itemsNoteSuggestion)}
-                    className="px-2 py-0.5 rounded-full text-[11px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-primary)] cursor-pointer truncate max-w-full"
+                    className="min-h-8 sm:min-h-7 px-2.5 py-0.5 rounded-full text-[11px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-primary)] active:scale-95 transition-colors cursor-pointer truncate max-w-full"
                   >
                     + Rincian item ({lastResult?.parsed.detectedItems.length})
                   </button>
@@ -495,8 +512,9 @@ export function ReceiptScannerPanel({
                 <div>
                   <button
                     type="button"
+                    aria-expanded={showRawText}
                     onClick={() => setShowRawText((v) => !v)}
-                    className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
+                    className="min-h-8 inline-flex items-center text-[11px] font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
                   >
                     {showRawText ? 'Sembunyikan teks hasil OCR' : 'Lihat teks hasil OCR'}
                   </button>
