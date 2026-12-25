@@ -1,6 +1,6 @@
 {
   "name": "finora",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "private": false,
   "license": "MIT",
   "author": "Muhammad Rifki Aulia Pratama",
@@ -20,7 +20,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "sync-server": "node scripts/local-sync-server.mjs"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",

@@ -1,5 +1,5 @@
 /* eslint-disable no-restricted-globals */
-const CACHE_VERSION = 'v1.5.1';
+const CACHE_VERSION = 'v1.6.0';
 const APP_SHELL_CACHE = `finora-shell-${CACHE_VERSION}`;
 const STATIC_CACHE = `finora-static-${CACHE_VERSION}`;
 

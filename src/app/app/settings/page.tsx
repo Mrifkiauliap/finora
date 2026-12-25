@@ -374,7 +374,7 @@ export default function SettingsPage() {
         </dl>
       </Card>
 
-      {/* Mobile & Tablet Grid Tabs (2x2 on phones, 4-col on sm/md — zero clipped overflow) */}
+      {/* Mobile & Tablet Grid Tabs (2x2 on phones, 4-col on sm/md: zero clipped overflow) */}
       <div
         role="tablist"
         aria-label="Kategori Pengaturan"

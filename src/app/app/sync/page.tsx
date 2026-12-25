@@ -17,6 +17,7 @@ import { useAppContext } from '@/components/providers/AppProviders';
 import { TypedConfirmDialog } from '@/components/shared/TypedConfirmDialog';
 import { QrCodeView } from '@/components/sync/QrCodeView';
 import { QrScannerModal } from '@/components/sync/QrScannerModal';
+import { LiveSyncPanel } from '@/components/sync/LiveSyncPanel';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -36,6 +37,7 @@ import {
   type P2PSenderSession,
 } from '@/services/p2pSyncService';
 
+type SyncChannel = 'live' | 'p2p';
 type SyncMode = 'send' | 'receive';
 
 const STATE_LABELS: Record<P2PConnectionState, { label: string; tone: BadgeTone }> = {
@@ -50,6 +52,7 @@ const STATE_LABELS: Record<P2PConnectionState, { label: string; tone: BadgeTone 
 
 export default function SyncPage() {
   const { bootstrapReady, showToast } = useAppContext();
+  const [syncChannel, setSyncChannel] = React.useState<SyncChannel>('live');
   const [mode, setMode] = React.useState<SyncMode>('send');
 
   // Sender state
@@ -282,7 +285,74 @@ export default function SyncPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto space-y-6">
+      {/* Sync Method Switcher */}
+      <div
+        role="tablist"
+        aria-label="Pilih metode sinkronisasi"
+        className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={syncChannel === 'live'}
+          onClick={() => setSyncChannel('live')}
+          className={cn(
+            'rounded-2xl border p-4 text-left transition-[border-color,background-color,transform] duration-150 active:scale-[0.99] cursor-pointer',
+            syncChannel === 'live'
+              ? 'border-[var(--accent-primary)] bg-[var(--brand-subtle)]'
+              : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className={cn(
+                'text-sm font-bold',
+                syncChannel === 'live' ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
+              )}
+            >
+              Live Sync Otomatis (Mini Server Lokal)
+            </span>
+            <Badge tone={syncChannel === 'live' ? 'accent' : 'neutral'}>WebSocket</Badge>
+          </div>
+          <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+            Jalankan mini server di laptop agar transaksi langsung tersinkron otomatis ke HP secara real-time.
+          </p>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={syncChannel === 'p2p'}
+          onClick={() => setSyncChannel('p2p')}
+          className={cn(
+            'rounded-2xl border p-4 text-left transition-[border-color,background-color,transform] duration-150 active:scale-[0.99] cursor-pointer',
+            syncChannel === 'p2p'
+              ? 'border-[var(--accent-primary)] bg-[var(--brand-subtle)]'
+              : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className={cn(
+                'text-sm font-bold',
+                syncChannel === 'p2p' ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
+              )}
+            >
+              Transfer Sekali Pakai (QR WebRTC)
+            </span>
+            <Badge tone={syncChannel === 'p2p' ? 'accent' : 'neutral'}>P2P</Badge>
+          </div>
+          <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+            Kirim seluruh snapshot data langsung antar perangkat tanpa perlu menyalakan mini server.
+          </p>
+        </button>
+      </div>
+
+      {syncChannel === 'live' ? (
+        <LiveSyncPanel />
+      ) : (
+        <>
       {/* Privacy & How-To Banner */}
       <Card className="p-4 sm:p-5 flex items-start gap-3.5">
         <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
@@ -837,6 +907,8 @@ export default function SyncPage() {
         loading={restoring}
         onConfirm={executeReplace}
       />
+        </>
+      )}
     </div>
   );
 }

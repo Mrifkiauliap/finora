@@ -6,6 +6,10 @@ import { CheckCircle2, AlertTriangle, Info, X } from 'lucide-react';
 import { db } from '@/db/database';
 import type { AppSettingsRecord, ThemePreference, UiDensity } from '@/db/types';
 import { initializeApp } from '@/services/bootstrapService';
+import {
+  liveSyncManager,
+  type LiveSyncStateSnapshot,
+} from '@/services/liveSyncService';
 import { updateSettings } from '@/services/settingsService';
 import { ErrorFallback } from '@/components/shared/ErrorFallback';
 
@@ -43,6 +47,7 @@ interface AppContextValue {
   bootstrapReady: boolean;
   recurringGeneratedCount: number;
   cappedRuleIds: string[];
+  liveSync: LiveSyncStateSnapshot;
 }
 
 const AppContext = React.createContext<AppContextValue | null>(null);
@@ -71,8 +76,21 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     React.useState<BeforeInstallPromptEvent | null>(null);
   const [isPwaInstalled, setIsPwaInstalled] = React.useState(false);
   const [isIosDevice, setIsIosDevice] = React.useState(false);
+  const [liveSync, setLiveSync] = React.useState<LiveSyncStateSnapshot>(() =>
+    liveSyncManager.getSnapshot()
+  );
   const prevPinEnabledRef = React.useRef<boolean | null>(null);
   const lastActivityRef = React.useRef<number>(Date.now());
+
+  React.useEffect(() => {
+    return liveSyncManager.subscribe(setLiveSync);
+  }, []);
+
+  React.useEffect(() => {
+    if (bootstrapReady) {
+      liveSyncManager.init();
+    }
+  }, [bootstrapReady]);
 
   const settings = useLiveQuery(() => db.appSettings.get('default'), [], undefined);
   const isPinLockEnabled = Boolean(
@@ -297,6 +315,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       bootstrapReady,
       recurringGeneratedCount,
       cappedRuleIds,
+      liveSync,
     }),
     [
       settings,
@@ -317,6 +336,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       bootstrapReady,
       recurringGeneratedCount,
       cappedRuleIds,
+      liveSync,
     ]
   );
 

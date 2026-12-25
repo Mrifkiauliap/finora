@@ -26,7 +26,7 @@ function buildCspHeader(nonce: string, request: NextRequest): string {
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data: blob:`,
     `font-src 'self'`,
-    `connect-src 'self'`,
+    `connect-src 'self' ws: wss:`,
     `worker-src 'self'`,
     `manifest-src 'self'`,
     `object-src 'none'`,

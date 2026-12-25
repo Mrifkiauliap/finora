@@ -27,6 +27,41 @@ export const CHANGELOG_CHANGE_LABELS: Record<ChangelogChangeType, string> = {
 
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: '1.6.0',
+    date: '2026-12-25',
+    title: 'Live Sync WebSocket Real-Time via Mini Server Lokal (Tanpa Cloud)',
+    summary:
+      'Menghadirkan sinkronisasi otomatis dua arah antara laptop dan ponsel menggunakan mini server WebSocket lokal (npm run sync-server) dengan penyimpanan tetap di perangkat sendiri.',
+    highlights: [
+      'Mini Server WebSocket Lokal',
+      'Live Sync Laptop <-> HP',
+      'Antrean Offline Otomatis',
+      'Resolusi Konflik LWW',
+      'Pairing URI & QR Code',
+      'Zero Cloud & Tanpa Akun',
+    ],
+    changes: [
+      {
+        type: 'added',
+        title: 'Companion Mini WebSocket Sync Server (Zero-Dependency)',
+        description:
+          'Menambahkan skrip npm run sync-server (scripts/local-sync-server.mjs) berbasis Node.js murni tanpa dependensi tambahan. Mini server berjalan di LAN/Wi-Fi atau Tailscale pribadi, diautentikasi dengan pairing token, dan menyimpan buffer delta secara lokal di folder .finora-sync-data.',
+      },
+      {
+        type: 'added',
+        title: 'Sinkronisasi Real-Time FinoraDB & Antrean Offline',
+        description:
+          'Setiap perubahan transaksi, akun, kategori, anggaran, target, tagihan berulang, dan utang/piutang otomatis dikirim via WebSocket ke perangkat lain yang terhubung. Bila server sedang mati, perubahan diantrekan di localStorage dan langsung menyusul saat tersambung kembali.',
+      },
+      {
+        type: 'improved',
+        title: 'Halaman Sync Terpadu & Indikator Live Sync di Header',
+        description:
+          'Halaman /app/sync kini menyediakan pilihan Live Sync Otomatis (WebSocket) di samping Transfer Sekali Pakai (QR WebRTC), lengkap dengan pemindai QR Pairing URI dan indikator status koneksi aktif di bilah atas.',
+      },
+    ],
+  },
+  {
     version: '1.5.1',
     date: '2026-12-25',
     title: 'Optimasi UI/UX Menyeluruh, Pengaturan Baru & Hapus Transaksi Saja',

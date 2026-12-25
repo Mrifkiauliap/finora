@@ -16,3 +16,6 @@ next-env.d.ts
 .DS_Store
 Thumbs.db
 npm-debug.log*
+
+# Local companion sync server state
+.finora-sync-data/

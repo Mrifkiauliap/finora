@@ -24,7 +24,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/app/forecast': 'Forecast',
   '/app/reports': 'Laporan',
   '/app/review': 'Tinjauan',
-  '/app/sync': 'Sync HP ↔ Laptop',
+  '/app/sync': 'Live Sync',
   '/app/changelog': 'Riwayat Pembaruan',
   '/app/settings': 'Pengaturan',
   '/app/settings/backup': 'Backup & Restore',
@@ -45,6 +45,7 @@ export function TopHeader({
     togglePrivacyMask,
     isPinLockEnabled,
     lockAppNow,
+    liveSync,
   } = useAppContext();
   const [shortcutLabel, setShortcutLabel] = React.useState('Ctrl K');
 
@@ -93,6 +94,39 @@ export function TopHeader({
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2">
+        {liveSync.config.enabled ? (
+          <Link
+            href="/app/sync"
+            title={
+              liveSync.status === 'connected' || liveSync.status === 'syncing'
+                ? `Live Sync Aktif (${liveSync.peerCount} perangkat)`
+                : 'Live Sync terputus. Klik untuk cek.'
+            }
+            aria-label="Status Live Sync"
+            className="hidden md:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
+          >
+            <span
+              aria-hidden="true"
+              className={
+                liveSync.status === 'connected' || liveSync.status === 'syncing'
+                  ? 'w-2 h-2 rounded-full bg-[var(--status-success)]'
+                  : liveSync.status === 'connecting'
+                  ? 'w-2 h-2 rounded-full bg-[var(--status-warning)]'
+                  : 'w-2 h-2 rounded-full bg-[var(--status-danger)]'
+              }
+            />
+            <span>
+              {liveSync.status === 'connected'
+                ? `Sync (${liveSync.peerCount})`
+                : liveSync.status === 'syncing'
+                ? 'Menyinkronkan...'
+                : liveSync.status === 'connecting'
+                ? 'Menghubungkan...'
+                : 'Sync Offline'}
+            </span>
+          </Link>
+        ) : null}
+
         <button
           type="button"
           onClick={() => onOpenCommand?.()}
