@@ -26,7 +26,7 @@ import { Input } from '@/components/ui/Input';
 import {
   buildRoomPairingUri,
   isValidRoomCode,
-  normalizeRoomCode,
+  parseRoomPairingInput,
   type LiveSyncRole,
   type LiveSyncStatus,
 } from '@/domain/liveSyncProtocol';
@@ -38,6 +38,7 @@ const STATUS_META: Record<LiveSyncStatus, { label: string; tone: BadgeTone }> = 
   starting: { label: 'Mengaktifkan Host...', tone: 'warning' },
   hosting: { label: 'Host Aktif', tone: 'success' },
   connecting: { label: 'Menyambungkan...', tone: 'warning' },
+  waiting_host: { label: 'Menunggu Host...', tone: 'warning' },
   connected: { label: 'Tersambung Otomatis', tone: 'success' },
   syncing: { label: 'Menyinkronkan...', tone: 'accent' },
   reconnecting: { label: 'Menyambung Ulang...', tone: 'warning' },
@@ -80,7 +81,7 @@ export function LiveSyncPanel() {
     (isClientActive && (liveSync.status === 'connected' || liveSync.status === 'syncing'));
 
   const hostRoomCode = liveSync.config.roomCode;
-  const hostPairingUri = buildRoomPairingUri(hostRoomCode);
+  const hostPairingUri = buildRoomPairingUri(hostRoomCode, liveSync.config.relayIndex);
 
   const handleStartHost = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
@@ -94,17 +95,18 @@ export function LiveSyncPanel() {
 
   const handleJoinHost = (e: React.FormEvent) => {
     e.preventDefault();
-    const normalized = normalizeRoomCode(joinCodeInput);
-    if (!isValidRoomCode(normalized)) {
-      showToast('Masukkan kode sesi 8 karakter yang valid (contoh: K7M9-P4X2).', 'error');
+    const parsed = parseRoomPairingInput(joinCodeInput);
+    if (!parsed || !isValidRoomCode(parsed.roomCode)) {
+      showToast('Masukkan kode sesi 16 karakter yang valid (contoh: K7M9-P4X2-W8R3-H5T6).', 'error');
       return;
     }
-    setJoinCodeInput(normalized);
+    setJoinCodeInput(parsed.roomCode);
     void liveSyncManager.joinHost({
-      roomCode: normalized,
+      roomCode: parsed.roomCode,
       deviceName,
+      relayIndex: parsed.relayIndex,
     });
-    showToast(`Menyambungkan ke Host ${normalized}...`, 'info');
+    showToast(`Menyambungkan ke Host ${parsed.roomCode}...`, 'info');
   };
 
   const handleStop = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -121,18 +123,19 @@ export function LiveSyncPanel() {
 
   const handleQrDetected = (raw: string) => {
     setScannerOpen(false);
-    const normalized = normalizeRoomCode(raw);
-    if (!isValidRoomCode(normalized)) {
+    const parsed = parseRoomPairingInput(raw);
+    if (!parsed || !isValidRoomCode(parsed.roomCode)) {
       showToast('QR Code tidak berisi kode sesi Live Sync Finora yang valid.', 'error');
       return;
     }
     setSelectedRole('client');
-    setJoinCodeInput(normalized);
+    setJoinCodeInput(parsed.roomCode);
     void liveSyncManager.joinHost({
-      roomCode: normalized,
+      roomCode: parsed.roomCode,
       deviceName,
+      relayIndex: parsed.relayIndex,
     });
-    showToast(`QR terbaca. Menyambungkan ke Host ${normalized}...`);
+    showToast(`QR terbaca. Menyambungkan ke Host ${parsed.roomCode}...`);
   };
 
   const handleCopy = async (text: string, label: string) => {
@@ -242,7 +245,7 @@ export function LiveSyncPanel() {
               Terhubung dengan:
             </span>
             {liveSync.connectedPeers.map((peer) => (
-              <Badge key={peer.peerId} tone="success">
+              <Badge key={peer.deviceId} tone="success">
                 {peer.deviceName}
               </Badge>
             ))}
@@ -402,7 +405,7 @@ export function LiveSyncPanel() {
             <div className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                  Kode Sesi Host Anda
+                  Kode Sesi Host Anda (16 Karakter · 80-bit)
                 </span>
                 <div className="flex items-center gap-1.5">
                   <Button
@@ -425,11 +428,11 @@ export function LiveSyncPanel() {
                   </Button>
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-mono font-bold tracking-[0.18em] text-[var(--text-primary)] text-center py-2 select-all">
+              <div className="text-lg sm:text-xl font-mono font-bold tracking-[0.12em] text-[var(--text-primary)] text-center py-2 select-all break-all">
                 {hostRoomCode}
               </div>
               <p className="text-[11px] text-[var(--text-secondary)] text-center leading-relaxed">
-                Kode ini sekaligus menjadi kunci enkripsi End-to-End (AES-256-GCM). Jangan bagikan ke orang lain.
+                Kunci enkripsi diturunkan dengan PBKDF2 100.000 iterasi &amp; AES-256-GCM. Jangan bagikan kode ini ke orang lain.
               </p>
             </div>
 
@@ -482,14 +485,14 @@ export function LiveSyncPanel() {
                     className="w-3.5 h-3.5 text-[var(--status-success)] shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
-                  <span>Bisa dijalankan di HP maupun Laptop tanpa install aplikasi tambahan atau terminal.</span>
+                  <span>Stabil lintas HP 4G dan Laptop Wi-Fi tanpa kendala firewall/NAT atau perintah terminal.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <ShieldCheck
                     className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
-                  <span>Server perantara hanya dipakai 1 detik saat jabat tangan WebRTC, tidak pernah menerima data transaksi Anda.</span>
+                  <span>Saluran relay sementara (tanpa penyimpanan) hanya meneruskan teks terenkripsi AES-256-GCM dan tidak pernah melihat isi transaksi Anda.</span>
                 </li>
               </ul>
             </Card>
@@ -512,7 +515,7 @@ export function LiveSyncPanel() {
                   Cara Tercepat: Pindai QR Host
                 </p>
                 <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                  Cukup pindai 1 kali dari kamera HP/Laptop untuk langsung tersambung otomatis.
+                  Cukup pindai 1 kali dari kamera HP/Laptop tanpa perlu mengetik 16 karakter kode sesi.
                 </p>
               </div>
               <Button
@@ -539,7 +542,7 @@ export function LiveSyncPanel() {
                     id="join-room-code"
                     value={joinCodeInput}
                     onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
-                    placeholder="Contoh: K7M9-P4X2"
+                    placeholder="Contoh: K7M9-P4X2-W8R3-H5T6"
                     className="font-mono uppercase tracking-wider"
                     required
                   />

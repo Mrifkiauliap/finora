@@ -92,12 +92,12 @@ export default function PrivacyPage() {
                   Penyimpanan browser terikat pada perangkat dan profil browser yang sedang dipakai.
                   Untuk menyinkronkan data antar ponsel dan laptop tanpa database cloud, gunakan{' '}
                   <strong className="font-semibold text-[var(--text-primary)]">
-                    Live Sync Otomatis (WebRTC E2E)
+                    Live Sync Otomatis (Terenkripsi E2E)
                   </strong>{' '}
-                  yang mengenkripsi setiap perubahan dengan AES-256-GCM langsung antar perangkat
-                  (layanan perantara WebRTC hanya dipakai sesaat saat menemukan perangkat menggunakan
-                  ID ter-hash dan tidak pernah menerima Kode Sesi maupun data transaksi Anda), atau
-                  gunakan{' '}
+                  yang mengenkripsi setiap paket data dengan AES-256-GCM sebelum meninggalkan browser
+                  dan meneruskannya lewat saluran WebSocket sementara (tanpa penyimpanan/retain,
+                  topik ter-hash SHA-256, dan server perantara tidak pernah menerima Kode Sesi
+                  maupun isi transaksi Anda), atau gunakan{' '}
                   <strong className="font-semibold text-[var(--text-primary)]">
                     Transfer Manual Offline (QR 2 Arah)
                   </strong>{' '}

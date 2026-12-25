@@ -1,6 +1,8 @@
 import {
+  isEncryptedChunkEnvelope,
   isEncryptedEnvelope,
   normalizeRoomCode,
+  type EncryptedChunkEnvelope,
   type EncryptedEnvelope,
   type LiveSyncWireMessage,
 } from '@/domain/liveSyncProtocol';
@@ -31,37 +33,55 @@ function bytesToHex(bytes: Uint8Array): string {
     .join('');
 }
 
-async function sha256Bytes(text: string): Promise<Uint8Array<ArrayBuffer>> {
-  const encoded = new TextEncoder().encode(text);
-  const hashBuffer = await globalThis.crypto.subtle.digest('SHA-256', encoded);
-  return new Uint8Array(hashBuffer);
+const PBKDF2_ITERATIONS = 100_000;
+const TOPIC_SALT = new TextEncoder().encode('finora-live-v3-topic-salt-2026');
+const AES_KEY_SALT = new TextEncoder().encode('finora-live-v3-aes256-salt-2026');
+
+async function derivePbkdf2Bits(secret: string, salt: Uint8Array<ArrayBuffer>): Promise<ArrayBuffer> {
+  const baseKey = await globalThis.crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  return globalThis.crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt,
+      iterations: PBKDF2_ITERATIONS,
+      hash: 'SHA-256',
+    },
+    baseKey,
+    256
+  );
 }
 
 /**
- * Derives an opaque deterministic PeerJS host ID from the room code.
- * The raw room code is never sent to the signaling server.
+ * Derives an opaque deterministic pub/sub topic from the room code via PBKDF2 (100k iterations).
+ * The raw room code is never sent to the relay server.
  */
-export async function deriveHostPeerId(roomCode: string): Promise<string> {
+export async function deriveRoomTopic(roomCode: string): Promise<string> {
   const normalized = normalizeRoomCode(roomCode);
   if (!normalized) {
     throw new Error('Kode sesi tidak valid.');
   }
-  const digest = await sha256Bytes(`finora-live-peer-v1:${normalized}`);
-  return `finora-h-${bytesToHex(digest).slice(0, 24)}`;
+  const bits = await derivePbkdf2Bits(normalized, TOPIC_SALT);
+  return `finora/live/v3/${bytesToHex(new Uint8Array(bits)).slice(0, 32)}`;
 }
 
 /**
- * Derives an AES-256-GCM key used to encrypt every WebRTC DataChannel payload end-to-end.
+ * Derives an AES-256-GCM key via PBKDF2-HMAC-SHA256 (100k iterations) to encrypt every payload end-to-end.
  */
 export async function deriveRoomAesKey(roomCode: string): Promise<CryptoKey> {
   const normalized = normalizeRoomCode(roomCode);
   if (!normalized) {
     throw new Error('Kode sesi tidak valid.');
   }
-  const keyBytes = await sha256Bytes(`finora-live-e2e-v1:${normalized}`);
+  const keyBits = await derivePbkdf2Bits(normalized, AES_KEY_SALT);
   return globalThis.crypto.subtle.importKey(
     'raw',
-    keyBytes,
+    keyBits,
     { name: 'AES-GCM', length: 256 },
     false,
     ['encrypt', 'decrypt']
@@ -108,5 +128,101 @@ export async function decryptWireMessage(
     return parsed;
   } catch {
     return null;
+  }
+}
+
+export async function encryptWireToFrames(
+  message: LiveSyncWireMessage,
+  key: CryptoKey,
+  maxChunkChars = 24_000
+): Promise<string[]> {
+  const envelope = await encryptWireMessage(message, key);
+  if (envelope.ct.length <= maxChunkChars) {
+    return [JSON.stringify(envelope)];
+  }
+
+  const tid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const total = Math.ceil(envelope.ct.length / maxChunkChars);
+  const frames: string[] = [];
+  for (let i = 0; i < total; i++) {
+    const chunk: EncryptedChunkEnvelope = {
+      v: 2,
+      tid,
+      iv: envelope.iv,
+      i,
+      n: total,
+      d: envelope.ct.slice(i * maxChunkChars, (i + 1) * maxChunkChars),
+    };
+    frames.push(JSON.stringify(chunk));
+  }
+  return frames;
+}
+
+interface PendingTransfer {
+  iv: string;
+  total: number;
+  parts: Array<string | undefined>;
+  receivedCount: number;
+  createdAt: number;
+}
+
+export class EncryptedFrameReassembler {
+  private pending = new Map<string, PendingTransfer>();
+
+  public async ingest(rawText: string, key: CryptoKey): Promise<LiveSyncWireMessage | null> {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      return null;
+    }
+
+    if (isEncryptedEnvelope(parsed)) {
+      return decryptWireMessage(parsed, key);
+    }
+
+    if (!isEncryptedChunkEnvelope(parsed)) {
+      return null;
+    }
+
+    this.pruneExpired();
+
+    let entry = this.pending.get(parsed.tid);
+    if (!entry) {
+      entry = {
+        iv: parsed.iv,
+        total: parsed.n,
+        parts: new Array<string | undefined>(parsed.n),
+        receivedCount: 0,
+        createdAt: Date.now(),
+      };
+      this.pending.set(parsed.tid, entry);
+    }
+
+    if (entry.parts[parsed.i] === undefined) {
+      entry.parts[parsed.i] = parsed.d;
+      entry.receivedCount += 1;
+    }
+
+    if (entry.receivedCount < entry.total) {
+      return null;
+    }
+
+    this.pending.delete(parsed.tid);
+    const fullCiphertext = entry.parts.join('');
+    return decryptWireMessage({ v: 1, iv: entry.iv, ct: fullCiphertext }, key);
+  }
+
+  public clear() {
+    this.pending.clear();
+  }
+
+  private pruneExpired() {
+    const now = Date.now();
+    for (const [tid, entry] of this.pending.entries()) {
+      if (now - entry.createdAt > 30_000) {
+        this.pending.delete(tid);
+      }
+    }
   }
 }

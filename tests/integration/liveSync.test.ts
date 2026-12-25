@@ -8,144 +8,73 @@ import {
   isValidRoomCode,
   mergeDeltaIntoOutbox,
   normalizeRoomCode,
+  parseRoomPairingInput,
 } from '@/domain/liveSyncProtocol';
 import {
-  decryptWireMessage,
-  deriveHostPeerId,
+  EncryptedFrameReassembler,
   deriveRoomAesKey,
-  encryptWireMessage,
+  deriveRoomTopic,
+  encryptWireToFrames,
 } from '@/lib/liveSyncCrypto';
+import {
+  buildMqttConnectPacket,
+  buildMqttPublishPacket,
+  buildMqttSubscribePacket,
+  parseMqttPublishPayload,
+  tryDecodeMqttPacket,
+  type LiveSyncRoomConnection,
+  type MqttRoomClientCallbacks,
+} from '@/lib/mqttWssClient';
 import {
   LiveSyncManager,
   applyRemoteDeltaToDb,
-  type SyncDataConnectionLike,
-  type SyncPeerFactory,
-  type SyncPeerLike,
+  type LiveSyncTransportFactory,
 } from '@/services/liveSyncService';
 
-type ListenerFn = (...args: never[]) => void;
+function createInMemoryBroker(): LiveSyncTransportFactory {
+  const subscribers = new Map<string, Set<{ callbacks: MqttRoomClientCallbacks; open: boolean }>>();
 
-class FakeEventEmitter {
-  private handlers = new Map<string, ListenerFn[]>();
-
-  protected register(event: string, cb: ListenerFn) {
-    const list = this.handlers.get(event) ?? [];
-    list.push(cb);
-    this.handlers.set(event, list);
-  }
-
-  emit(event: string, ...args: unknown[]) {
-    for (const cb of this.handlers.get(event) ?? []) {
-      (cb as (...a: unknown[]) => void)(...args);
+  return (topic, callbacks, preferredRelayIndex = 0): LiveSyncRoomConnection => {
+    const entry = { callbacks, open: false };
+    let topicSet = subscribers.get(topic);
+    if (!topicSet) {
+      topicSet = new Set();
+      subscribers.set(topic, topicSet);
     }
-  }
-}
+    topicSet.add(entry);
 
-class InMemoryDataConnection extends FakeEventEmitter implements SyncDataConnectionLike {
-  public open = false;
-  public counterpart: InMemoryDataConnection | null = null;
-  constructor(public readonly peer: string) {
-    super();
-  }
-
-  on(event: 'open', cb: () => void): void;
-  on(event: 'data', cb: (data: unknown) => void): void;
-  on(event: 'close', cb: () => void): void;
-  on(event: 'error', cb: (err: unknown) => void): void;
-  on(event: string, cb: ListenerFn): void {
-    this.register(event, cb);
-  }
-
-  send(data: unknown): void {
-    if (!this.open || !this.counterpart || !this.counterpart.open) return;
-    const payload = structuredClone(data);
-    queueMicrotask(() => {
-      if (this.counterpart?.open) {
-        this.counterpart.emit('data', payload);
+    setTimeout(() => {
+      if (topicSet?.has(entry)) {
+        entry.open = true;
+        callbacks.onReady(preferredRelayIndex);
       }
-    });
-  }
+    }, 0);
 
-  close(): void {
-    if (!this.open) return;
-    this.open = false;
-    this.emit('close');
-    if (this.counterpart && this.counterpart.open) {
-      this.counterpart.open = false;
-      this.counterpart.emit('close');
-    }
-  }
-}
-
-function createInMemoryPeerBroker(): SyncPeerFactory {
-  const registry = new Map<string, InMemoryPeer>();
-  let seq = 0;
-
-  class InMemoryPeer extends FakeEventEmitter implements SyncPeerLike {
-    public destroyed = false;
-    public disconnected = false;
-    constructor(public readonly id: string) {
-      super();
-      registry.set(id, this);
-      setTimeout(() => {
-        if (!this.destroyed) {
-          this.emit('open', this.id);
+    return {
+      get isOpen() {
+        return entry.open;
+      },
+      get relayIndex() {
+        return preferredRelayIndex;
+      },
+      publish(payload: string): boolean {
+        if (!entry.open) return false;
+        const targets = Array.from(subscribers.get(topic) ?? []);
+        for (const target of targets) {
+          if (!target.open) continue;
+          setTimeout(() => {
+            if (target.open) {
+              target.callbacks.onMessage(payload);
+            }
+          }, 0);
         }
-      }, 0);
-    }
-
-    on(event: 'open', cb: (id: string) => void): void;
-    on(event: 'connection', cb: (conn: SyncDataConnectionLike) => void): void;
-    on(event: 'disconnected', cb: () => void): void;
-    on(event: 'close', cb: () => void): void;
-    on(event: 'error', cb: (err: { type?: string; message?: string }) => void): void;
-    on(event: string, cb: ListenerFn): void {
-      this.register(event, cb);
-    }
-
-    connect(peerId: string): SyncDataConnectionLike {
-      const clientConn = new InMemoryDataConnection(peerId);
-      const target = registry.get(peerId);
-      if (!target || target.destroyed) {
-        setTimeout(() => {
-          this.emit('error', { type: 'peer-unavailable', message: 'Peer not found' });
-        }, 0);
-        return clientConn;
-      }
-
-      const hostConn = new InMemoryDataConnection(this.id);
-      clientConn.counterpart = hostConn;
-      hostConn.counterpart = clientConn;
-
-      setTimeout(() => {
-        if (this.destroyed || target.destroyed) return;
-        clientConn.open = true;
-        hostConn.open = true;
-        target.emit('connection', hostConn);
-        clientConn.emit('open');
-        hostConn.emit('open');
-      }, 0);
-
-      return clientConn;
-    }
-
-    reconnect(): void {
-      this.disconnected = false;
-    }
-
-    destroy(): void {
-      this.destroyed = true;
-      registry.delete(this.id);
-      this.emit('close');
-    }
-  }
-
-  return async (id?: string): Promise<SyncPeerLike> => {
-    const peerId = id ?? `client-peer-${++seq}`;
-    if (registry.has(peerId)) {
-      throw new Error('unavailable-id');
-    }
-    return new InMemoryPeer(peerId);
+        return true;
+      },
+      close() {
+        entry.open = false;
+        subscribers.get(topic)?.delete(entry);
+      },
+    };
   };
 }
 
@@ -185,7 +114,7 @@ function makeTx(
   };
 }
 
-async function waitForCondition(predicate: () => Promise<boolean> | boolean, timeoutMs = 3000) {
+async function waitForCondition(predicate: () => Promise<boolean> | boolean, timeoutMs = 4000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     if (await predicate()) return;
@@ -194,7 +123,7 @@ async function waitForCondition(predicate: () => Promise<boolean> | boolean, tim
   throw new Error('Timed out waiting for Live Sync condition');
 }
 
-describe('Browser-Native E2E Encrypted WebRTC Live Sync', () => {
+describe('Hardened Browser-Native E2E Encrypted WSS Live Sync', () => {
   const databasesToClose: FinoraDatabase[] = [];
 
   afterEach(async () => {
@@ -207,50 +136,93 @@ describe('Browser-Native E2E Encrypted WebRTC Live Sync', () => {
     }
   });
 
-  it('generates, normalizes, and validates room codes & finora-room URIs', () => {
+  it('generates 16-char 80-bit room codes and parses pairing URIs with relayIndex', () => {
     const code = generateRoomCode();
-    expect(code).toMatch(/^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
+    expect(code).toMatch(/^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
     expect(isValidRoomCode(code)).toBe(true);
-    expect(normalizeRoomCode(`  finora-room://${code.toLowerCase()}  `)).toBe(code);
-    expect(buildRoomPairingUri(code)).toBe(`finora-room://${code}`);
-    expect(normalizeRoomCode('abc')).toBe('');
-    expect(isValidRoomCode('')).toBe(false);
+    expect(normalizeRoomCode(`  finora-room://${code.toLowerCase()}?r=1  `)).toBe(code);
+    expect(buildRoomPairingUri(code, 0)).toBe(`finora-room://${code}`);
+    expect(buildRoomPairingUri(code, 1)).toBe(`finora-room://${code}?r=1`);
+    expect(parseRoomPairingInput(`finora-room://${code}?r=1`)).toEqual({
+      roomCode: code,
+      relayIndex: 1,
+    });
+    expect(isValidRoomCode('ABC123')).toBe(false);
   });
 
-  it('derives opaque Peer IDs and enforces AES-256-GCM E2E confidentiality', async () => {
-    const roomCode = 'K7M9-P4X2';
-    const peerId = await deriveHostPeerId(roomCode);
-    expect(peerId).toMatch(/^finora-h-[a-f0-9]{24}$/);
-    expect(peerId.toUpperCase()).not.toContain('K7M9');
-    expect(peerId.toUpperCase()).not.toContain('P4X2');
+  it('encodes and decodes MQTT 3.1.1 packets including multi-byte remaining length', () => {
+    const connPkt = buildMqttConnectPacket('fnr_client_1');
+    expect(connPkt[0]).toBe(0x10);
+    const subPkt = buildMqttSubscribePacket(1, 'finora/live/v3/test');
+    expect(subPkt[0]).toBe(0x82);
 
-    const key = await deriveRoomAesKey(roomCode);
-    const wrongKey = await deriveRoomAesKey('W2R8-N5Q3');
+    const largeMessage = 'A'.repeat(25_000);
+    const pubPkt = buildMqttPublishPacket('finora/live/v3/test', largeMessage);
+    // QoS 0 & retain=0 -> fixed header byte strictly 0x30
+    expect(pubPkt[0]).toBe(0x30);
 
-    const envelope = await encryptWireMessage(
+    // Partial slice returns null until full packet arrives
+    expect(tryDecodeMqttPacket(pubPkt.subarray(0, 100))).toBeNull();
+
+    const decoded = tryDecodeMqttPacket(pubPkt);
+    expect(decoded).not.toBeNull();
+    expect(decoded?.bytesConsumed).toBe(pubPkt.length);
+    const parsed = parseMqttPublishPayload(decoded!);
+    expect(parsed).toEqual({
+      topic: 'finora/live/v3/test',
+      message: largeMessage,
+    });
+  });
+
+  it('enforces PBKDF2 100k + AES-256-GCM E2E confidentiality and chunks large payloads', async () => {
+    const roomCode = 'K7M9-P4X2-W8R3';
+    const [topic, key, wrongKey] = await Promise.all([
+      deriveRoomTopic(roomCode),
+      deriveRoomAesKey(roomCode),
+      deriveRoomAesKey('N5Q3-H6T9-M2B7'),
+    ]);
+
+    expect(topic).toMatch(/^finora\/live\/v3\/[a-f0-9]{32}$/);
+    expect(topic.toUpperCase()).not.toContain('K7M9');
+
+    const bigNote = 'Transaksi Rahasia '.repeat(3000);
+    const frames = await encryptWireToFrames(
       {
         type: 'sync:hello',
-        deviceId: 'dev-1',
-        deviceName: 'Laptop Kerja',
+        senderId: 'dev-laptop',
+        deviceName: bigNote,
       },
-      key
+      key,
+      10_000
     );
 
-    expect(envelope.v).toBe(1);
-    expect(JSON.stringify(envelope)).not.toContain('Laptop Kerja');
+    expect(frames.length).toBeGreaterThan(2);
+    for (const f of frames) {
+      expect(f).not.toContain('Transaksi Rahasia');
+    }
 
-    const decrypted = await decryptWireMessage(envelope, key);
-    expect(decrypted).toEqual({
+    // Wrong key fails closed
+    const badReassembler = new EncryptedFrameReassembler();
+    let badResult = null;
+    for (const f of frames) {
+      badResult = await badReassembler.ingest(f, wrongKey);
+    }
+    expect(badResult).toBeNull();
+
+    // Right key reassembles and decrypts cleanly
+    const goodReassembler = new EncryptedFrameReassembler();
+    let goodResult = null;
+    for (const f of frames) {
+      goodResult = await goodReassembler.ingest(f, key);
+    }
+    expect(goodResult).toEqual({
       type: 'sync:hello',
-      deviceId: 'dev-1',
-      deviceName: 'Laptop Kerja',
+      senderId: 'dev-laptop',
+      deviceName: bigNote,
     });
-
-    const rejected = await decryptWireMessage(envelope, wrongKey);
-    expect(rejected).toBeNull();
   });
 
-  it('merges deltas with Last-Write-Wins & propagates deletes in IndexedDB', async () => {
+  it('merges deltas with Last-Write-Wins & collapses outbox create+delete', async () => {
     const testDb = new FinoraDatabase(`FinoraLww-${Date.now()}`);
     databasesToClose.push(testDb);
     await testDb.open();
@@ -265,7 +237,6 @@ describe('Browser-Native E2E Encrypted WebRTC Live Sync', () => {
       })
     );
 
-    // Older incoming update must be ignored
     await applyRemoteDeltaToDb(
       {
         upserts: {
@@ -285,7 +256,6 @@ describe('Browser-Native E2E Encrypted WebRTC Live Sync', () => {
     );
     expect((await testDb.transactions.get('tx-1'))?.note).toBe('Versi Lama');
 
-    // Newer incoming update wins
     await applyRemoteDeltaToDb(
       {
         upserts: {
@@ -305,19 +275,10 @@ describe('Browser-Native E2E Encrypted WebRTC Live Sync', () => {
     );
     expect((await testDb.transactions.get('tx-1'))?.amount).toBe(42_000);
 
-    // Outbox merge collapses create + delete cleanly
     const merged = mergeDeltaIntoOutbox(
       {
         upserts: {
-          transactions: [
-            makeTx({
-              id: 'tx-temp',
-              amount: 1_000,
-              note: 'Hapus',
-              createdAt: '2026-12-25T09:00:00.000Z',
-              updatedAt: '2026-12-25T09:00:00.000Z',
-            }),
-          ],
+          transactions: [makeTx({ id: 'tx-temp', amount: 1_000, note: 'Hapus' })],
         },
         deletes: {},
       },
@@ -327,9 +288,9 @@ describe('Browser-Native E2E Encrypted WebRTC Live Sync', () => {
     expect(merged.deletes.transactions).toEqual(['tx-temp']);
   });
 
-  it('syncs Host, Phone, and Tablet bidirectionally in real-time over E2E encrypted WebRTC', async () => {
-    const broker = createInMemoryPeerBroker();
-    const roomCode = 'K7M9-P4X2';
+  it('syncs Host, Phone, and Tablet bidirectionally including waiting_host auto-discovery and clean bye', async () => {
+    const broker = createInMemoryBroker();
+    const roomCode = 'K7M9-P4X2-W8R3';
 
     const hostDb = new FinoraDatabase(`FinoraHost-${Date.now()}`);
     const phoneDb = new FinoraDatabase(`FinoraPhone-${Date.now()}`);
@@ -337,7 +298,6 @@ describe('Browser-Native E2E Encrypted WebRTC Live Sync', () => {
     databasesToClose.push(hostDb, phoneDb, tabletDb);
     await Promise.all([hostDb.open(), phoneDb.open(), tabletDb.open()]);
 
-    // Pre-existing data on Host AND pre-existing unique data on Phone
     await hostDb.transactions.put(
       makeTx({
         id: 'tx-host-initial',
@@ -347,8 +307,6 @@ describe('Browser-Native E2E Encrypted WebRTC Live Sync', () => {
         accountId: 'acc-bank',
         paymentMethod: 'bank_transfer',
         note: 'Gaji di Laptop',
-        createdAt: '2026-12-25T08:00:00.000Z',
-        updatedAt: '2026-12-25T08:00:00.000Z',
       })
     );
 
@@ -364,30 +322,33 @@ describe('Browser-Native E2E Encrypted WebRTC Live Sync', () => {
 
     const host = new LiveSyncManager({
       database: hostDb,
-      peerFactory: broker,
+      transportFactory: broker,
       storage: createMemoryStorage(),
       debounceMs: 20,
     });
     const phone = new LiveSyncManager({
       database: phoneDb,
-      peerFactory: broker,
+      transportFactory: broker,
       storage: createMemoryStorage(),
       debounceMs: 20,
     });
     const tablet = new LiveSyncManager({
       database: tabletDb,
-      peerFactory: broker,
+      transportFactory: broker,
       storage: createMemoryStorage(),
       debounceMs: 20,
     });
 
+    // Phone joins BEFORE Host starts -> enters waiting_host calmly
+    await phone.joinHost({ roomCode, deviceName: 'HP Android' });
+    await waitForCondition(() => phone.getSnapshot().status === 'waiting_host');
+
+    // Host starts -> publishes sync:host_online -> Phone automatically discovers & syncs!
     await host.startHost({ roomCode, deviceName: 'Laptop Utama' });
     await waitForCondition(() => host.getSnapshot().status === 'hosting');
 
-    await phone.joinHost({ roomCode, deviceName: 'HP Android' });
     await tablet.joinHost({ roomCode, deviceName: 'Tablet Kerja' });
 
-    // Wait for bidirectional union sync across all 3 devices
     await waitForCondition(async () => {
       const hostHasPhone = Boolean(await hostDb.transactions.get('tx-phone-initial'));
       const phoneHasHost = Boolean(await phoneDb.transactions.get('tx-host-initial'));
@@ -398,8 +359,9 @@ describe('Browser-Native E2E Encrypted WebRTC Live Sync', () => {
     });
 
     expect(host.getSnapshot().peerCount).toBe(2);
+    expect(phone.getSnapshot().status).toBe('connected');
 
-    // Live mutation on Host automatically streams to Phone & Tablet
+    // Live create on Host streams to Phone & Tablet
     await hostDb.transactions.put(
       makeTx({
         id: 'tx-live-1',
@@ -418,7 +380,7 @@ describe('Browser-Native E2E Encrypted WebRTC Live Sync', () => {
       return p?.amount === 88_000 && t?.amount === 88_000;
     });
 
-    // Live delete on Phone automatically propagates to Host & Tablet
+    // Live delete on Phone propagates to Host & Tablet
     await phoneDb.transactions.delete('tx-live-1');
 
     await waitForCondition(async () => {
@@ -427,10 +389,12 @@ describe('Browser-Native E2E Encrypted WebRTC Live Sync', () => {
       return h === undefined && t === undefined;
     });
 
-    // Stopping cleanly resets state to off
+    // Host stops -> publishes sync:bye -> Phone gracefully transitions to waiting_host
+    host.stop();
+    await waitForCondition(() => phone.getSnapshot().status === 'waiting_host');
+
     phone.stop();
     tablet.stop();
-    host.stop();
     expect(host.getSnapshot().status).toBe('off');
     expect(phone.getSnapshot().status).toBe('off');
     expect(host.getSnapshot().config.enabled).toBe(false);

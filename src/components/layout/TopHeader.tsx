@@ -102,6 +102,8 @@ export function TopHeader({
                 ? `Host Live Sync Aktif (${liveSync.peerCount} perangkat tersambung)`
                 : liveSync.status === 'connected' || liveSync.status === 'syncing'
                 ? `Live Sync Aktif (${liveSync.peerCount} perangkat)`
+                : liveSync.status === 'waiting_host'
+                ? 'Menunggu Host Live Sync aktif. Klik untuk cek.'
                 : 'Live Sync sedang menyambung ulang. Klik untuk cek.'
             }
             aria-label="Status Live Sync"
@@ -116,6 +118,7 @@ export function TopHeader({
                   ? 'w-2 h-2 rounded-full bg-[var(--status-success)]'
                   : liveSync.status === 'starting' ||
                     liveSync.status === 'connecting' ||
+                    liveSync.status === 'waiting_host' ||
                     liveSync.status === 'reconnecting'
                   ? 'w-2 h-2 rounded-full bg-[var(--status-warning)]'
                   : 'w-2 h-2 rounded-full bg-[var(--status-danger)]'
@@ -128,6 +131,8 @@ export function TopHeader({
                 ? `Live Sync (${liveSync.peerCount})`
                 : liveSync.status === 'syncing'
                 ? 'Menyinkronkan...'
+                : liveSync.status === 'waiting_host'
+                ? 'Menunggu Host'
                 : liveSync.status === 'starting' ||
                   liveSync.status === 'connecting' ||
                   liveSync.status === 'reconnecting'

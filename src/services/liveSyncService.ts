@@ -16,63 +16,25 @@ import {
   type SyncSnapshotMap,
 } from '@/domain/liveSyncProtocol';
 import {
-  decryptWireMessage,
-  deriveHostPeerId,
+  EncryptedFrameReassembler,
   deriveRoomAesKey,
-  encryptWireMessage,
+  deriveRoomTopic,
+  encryptWireToFrames,
 } from '@/lib/liveSyncCrypto';
+import {
+  connectMqttWssRoom,
+  type LiveSyncRoomConnection,
+  type MqttRoomClientCallbacks,
+} from '@/lib/mqttWssClient';
 
-const CONFIG_STORAGE_KEY = 'finora_live_sync_v2_config';
-const OUTBOX_STORAGE_KEY = 'finora_live_sync_v2_outbox';
+const CONFIG_STORAGE_KEY = 'finora_live_sync_v3_config';
+const OUTBOX_STORAGE_KEY = 'finora_live_sync_v3_outbox';
 
-const RTC_ICE_SERVERS: RTCIceServer[] = [
-  { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun1.l.google.com:19302' },
-  { urls: 'stun:stun2.l.google.com:19302' },
-];
-
-export interface SyncDataConnectionLike {
-  readonly peer: string;
-  readonly open: boolean;
-  send(data: unknown): void;
-  close(): void;
-  on(event: 'open', cb: () => void): void;
-  on(event: 'data', cb: (data: unknown) => void): void;
-  on(event: 'close', cb: () => void): void;
-  on(event: 'error', cb: (err: unknown) => void): void;
-}
-
-export interface SyncPeerLike {
-  readonly id: string;
-  readonly destroyed: boolean;
-  readonly disconnected: boolean;
-  connect(
-    peerId: string,
-    options?: { reliable?: boolean; serialization?: string }
-  ): SyncDataConnectionLike;
-  reconnect(): void;
-  destroy(): void;
-  on(event: 'open', cb: (id: string) => void): void;
-  on(event: 'connection', cb: (conn: SyncDataConnectionLike) => void): void;
-  on(event: 'disconnected', cb: () => void): void;
-  on(event: 'close', cb: () => void): void;
-  on(event: 'error', cb: (err: { type?: string; message?: string }) => void): void;
-}
-
-export type SyncPeerFactory = (id?: string) => Promise<SyncPeerLike>;
-
-async function defaultPeerFactory(id?: string): Promise<SyncPeerLike> {
-  const peerModule = await import('peerjs');
-  const PeerCtor = peerModule.default ?? peerModule.Peer;
-  const options = {
-    debug: 0,
-    config: {
-      iceServers: RTC_ICE_SERVERS,
-    },
-  };
-  const instance = id ? new PeerCtor(id, options) : new PeerCtor(options);
-  return instance as unknown as SyncPeerLike;
-}
+export type LiveSyncTransportFactory = (
+  topic: string,
+  callbacks: MqttRoomClientCallbacks,
+  preferredRelayIndex?: number
+) => LiveSyncRoomConnection;
 
 export interface LiveSyncStateSnapshot {
   config: LiveSyncConfig;
@@ -107,6 +69,7 @@ function getDefaultLiveSyncConfig(): LiveSyncConfig {
     enabled: false,
     role: 'host',
     roomCode: generateRoomCode(),
+    relayIndex: 0,
     deviceId: generateId('dev'),
     deviceName: inferDefaultDeviceName(),
     lastSyncedAt: null,
@@ -129,6 +92,7 @@ function loadLiveSyncConfig(storage?: Storage): LiveSyncConfig {
       enabled: Boolean(parsed.enabled),
       role: parsed.role === 'client' ? 'client' : 'host',
       roomCode: normalizedRoom,
+      relayIndex: typeof parsed.relayIndex === 'number' && parsed.relayIndex >= 0 ? parsed.relayIndex : 0,
       deviceId: parsed.deviceId || generateId('dev'),
       deviceName: parsed.deviceName?.trim() || inferDefaultDeviceName(),
       lastSyncedAt: parsed.lastSyncedAt ?? null,
@@ -264,38 +228,35 @@ export async function applyRemoteSnapshotToDb(
   });
 }
 
-interface HostClientEntry {
-  conn: SyncDataConnectionLike;
-  info: ConnectedPeerInfo;
-}
-
 export interface LiveSyncManagerOptions {
   database?: FinoraDatabase;
-  peerFactory?: SyncPeerFactory;
+  transportFactory?: LiveSyncTransportFactory;
   storage?: Storage;
   debounceMs?: number;
 }
 
 export class LiveSyncManager {
   private readonly database: FinoraDatabase;
-  private readonly peerFactory: SyncPeerFactory;
+  private readonly transportFactory: LiveSyncTransportFactory;
   private readonly storage?: Storage;
   private readonly debounceMs: number;
 
   private config: LiveSyncConfig = getDefaultLiveSyncConfig();
   private status: LiveSyncStatus = 'off';
-  private connectedPeers: ConnectedPeerInfo[] = [];
+  private peersMap = new Map<string, ConnectedPeerInfo>();
   private lastError: string | null = null;
   private outbox: SyncDeltaPayload = { upserts: {}, deletes: {} };
 
-  private peer: SyncPeerLike | null = null;
-  private hostClients = new Map<string, HostClientEntry>();
-  private clientConn: SyncDataConnectionLike | null = null;
+  private connection: LiveSyncRoomConnection | null = null;
   private roomAesKey: CryptoKey | null = null;
+  private reassembler = new EncryptedFrameReassembler();
   private sessionSeq = 0;
+  private activeHostDeviceId: string | null = null;
 
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  private helloRetryTimer: ReturnType<typeof setInterval> | null = null;
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private reconnectAttempt = 0;
   private hooksInstalled = false;
   private applyingRemote = false;
@@ -305,7 +266,7 @@ export class LiveSyncManager {
 
   constructor(options: LiveSyncManagerOptions = {}) {
     this.database = options.database ?? db;
-    this.peerFactory = options.peerFactory ?? defaultPeerFactory;
+    this.transportFactory = options.transportFactory ?? connectMqttWssRoom;
     this.storage = options.storage;
     this.debounceMs = options.debounceMs ?? 200;
   }
@@ -318,11 +279,12 @@ export class LiveSyncManager {
   }
 
   public getSnapshot(): LiveSyncStateSnapshot {
+    const connectedPeers = Array.from(this.peersMap.values());
     return {
       config: { ...this.config },
       status: this.status,
-      connectedPeers: [...this.connectedPeers],
-      peerCount: this.connectedPeers.length,
+      connectedPeers,
+      peerCount: connectedPeers.length,
       pendingOutboxCount: countOutboxItems(this.outbox),
       lastError: this.lastError,
     };
@@ -355,6 +317,7 @@ export class LiveSyncManager {
         void this.joinHost({
           roomCode: this.config.roomCode,
           deviceName: this.config.deviceName,
+          relayIndex: this.config.relayIndex,
         });
       }
     }
@@ -362,32 +325,39 @@ export class LiveSyncManager {
 
   private installWindowListeners() {
     if (typeof window === 'undefined' || this.unbindWindowListeners) return;
+
     const handleOnlineOrVisible = () => {
       if (!this.config.enabled) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      if (this.config.role === 'client') {
-        if (!this.clientConn || !this.clientConn.open) {
-          this.reconnectAttempt = 0;
-          void this.openClientSession(this.sessionSeq);
-        }
-      } else if (this.config.role === 'host') {
-        if (!this.peer || this.peer.destroyed) {
-          void this.openHostSession(this.sessionSeq);
-        } else if (this.peer.disconnected) {
-          try {
-            this.peer.reconnect();
-          } catch {
-            void this.openHostSession(this.sessionSeq);
-          }
-        }
+      if (!this.connection || !this.connection.isOpen) {
+        this.reconnectAttempt = 0;
+        void this.openRoomSession(this.sessionSeq);
+      } else if (this.config.role === 'client' && this.status === 'waiting_host') {
+        void this.publishMessage({
+          type: 'sync:hello',
+          senderId: this.config.deviceId,
+          deviceName: this.config.deviceName,
+        });
+      }
+    };
+
+    const handlePageHide = () => {
+      if (this.config.enabled && this.connection?.isOpen) {
+        void this.publishMessage({
+          type: 'sync:bye',
+          senderId: this.config.deviceId,
+        });
       }
     };
 
     window.addEventListener('online', handleOnlineOrVisible);
     document.addEventListener('visibilitychange', handleOnlineOrVisible);
+    window.addEventListener('pagehide', handlePageHide);
+
     this.unbindWindowListeners = () => {
       window.removeEventListener('online', handleOnlineOrVisible);
       document.removeEventListener('visibilitychange', handleOnlineOrVisible);
+      window.removeEventListener('pagehide', handlePageHide);
     };
   }
 
@@ -401,40 +371,36 @@ export class LiveSyncManager {
       tbl.hook('creating', (_primKey, obj) => {
         if (this.applyingRemote) return;
         if (!this.config.enabled) return;
-        const delta: SyncDeltaPayload = {
+        this.enqueueLocalDelta({
           upserts: { [tableName]: [obj] },
           deletes: {},
-        };
-        this.enqueueLocalDelta(delta);
+        });
       });
 
       tbl.hook('updating', (modifications, _primKey, obj) => {
         if (this.applyingRemote) return;
         if (!this.config.enabled) return;
         const updated = { ...obj, ...modifications };
-        const delta: SyncDeltaPayload = {
+        this.enqueueLocalDelta({
           upserts: { [tableName]: [updated] },
           deletes: {},
-        };
-        this.enqueueLocalDelta(delta);
+        });
       });
 
       tbl.hook('deleting', (primKey) => {
         if (this.applyingRemote) return;
         if (!this.config.enabled) return;
-        const id = String(primKey);
-        const delta: SyncDeltaPayload = {
+        this.enqueueLocalDelta({
           upserts: {},
-          deletes: { [tableName]: [id] },
-        };
-        this.enqueueLocalDelta(delta);
+          deletes: { [tableName]: [String(primKey)] },
+        });
       });
     }
   }
 
   private enqueueLocalDelta(delta: SyncDeltaPayload) {
-    // Host with 0 connected clients doesn't need to hoard deltas because new joiners receive a full snapshot
-    if (this.config.role === 'host' && this.hostClients.size === 0) {
+    // Host with 0 connected clients doesn't need an offline outbox because new joiners receive a full snapshot
+    if (this.config.role === 'host' && this.peersMap.size === 0) {
       return;
     }
 
@@ -461,7 +427,7 @@ export class LiveSyncManager {
 
   public regenerateRoomCode(): string {
     const nextCode = generateRoomCode();
-    this.config = { ...this.config, roomCode: nextCode };
+    this.config = { ...this.config, roomCode: nextCode, relayIndex: 0 };
     saveLiveSyncConfig(this.config, this.storage);
     this.emit();
     if (this.config.enabled && this.config.role === 'host') {
@@ -479,7 +445,7 @@ export class LiveSyncManager {
     const seq = this.sessionSeq;
 
     this.clearTimers();
-    this.teardownPeerOnly();
+    this.teardownConnectionOnly();
 
     this.config = {
       ...this.config,
@@ -490,366 +456,334 @@ export class LiveSyncManager {
     };
     saveLiveSyncConfig(this.config, this.storage);
 
-    // Clear stale client outbox when switching to Host
+    // Clear stale client outbox when acting as Host
     this.outbox = { upserts: {}, deletes: {} };
     saveOutboxDelta(this.outbox, this.storage);
 
     this.status = 'starting';
     this.lastError = null;
-    this.connectedPeers = [];
+    this.peersMap.clear();
+    this.activeHostDeviceId = null;
     this.reconnectAttempt = 0;
     this.emit();
 
-    await this.openHostSession(seq);
+    await this.openRoomSession(seq);
   }
 
-  private async openHostSession(seq: number): Promise<void> {
-    if (seq !== this.sessionSeq || !this.config.enabled || this.config.role !== 'host') return;
-
-    try {
-      const [hostPeerId, aesKey] = await Promise.all([
-        deriveHostPeerId(this.config.roomCode),
-        deriveRoomAesKey(this.config.roomCode),
-      ]);
-      if (seq !== this.sessionSeq) return;
-      this.roomAesKey = aesKey;
-
-      this.teardownPeerOnly();
-      const peer = await this.peerFactory(hostPeerId);
-      if (seq !== this.sessionSeq) {
-        peer.destroy();
-        return;
-      }
-      this.peer = peer;
-
-      peer.on('open', () => {
-        if (seq !== this.sessionSeq || this.peer !== peer) return;
-        this.reconnectAttempt = 0;
-        this.status = 'hosting';
-        this.lastError = null;
-        this.emit();
-      });
-
-      peer.on('connection', (conn) => {
-        if (seq !== this.sessionSeq || this.peer !== peer) {
-          conn.close();
-          return;
-        }
-        this.attachHostConnection(conn, seq);
-      });
-
-      peer.on('disconnected', () => {
-        if (seq !== this.sessionSeq || this.peer !== peer) return;
-        if (!this.config.enabled) return;
-        this.status = 'reconnecting';
-        this.emit();
-        this.scheduleReconnect(seq);
-      });
-
-      peer.on('error', (err) => {
-        if (seq !== this.sessionSeq || this.peer !== peer) return;
-        const errType = err?.type ?? '';
-        if (errType === 'unavailable-id') {
-          this.status = 'reconnecting';
-          this.lastError = 'Sesi sebelumnya sedang ditutup, mencoba mengaktifkan ulang Host...';
-          this.emit();
-          this.scheduleReconnect(seq);
-          return;
-        }
-        if (errType === 'network' || errType === 'server-error' || errType === 'socket-error') {
-          this.status = 'reconnecting';
-          this.lastError = 'Koneksi internet ke signaling terputus. Mencoba menyambung ulang...';
-          this.emit();
-          this.scheduleReconnect(seq);
-          return;
-        }
-        this.status = 'error';
-        this.lastError = err?.message || 'Gagal menjalankan Host Live Sync.';
-        this.emit();
-      });
-    } catch (error) {
-      if (seq !== this.sessionSeq) return;
-      this.status = 'error';
-      this.lastError =
-        error instanceof Error ? error.message : 'Gagal memulai Host Live Sync.';
-      this.emit();
-    }
-  }
-
-  private attachHostConnection(conn: SyncDataConnectionLike, seq: number) {
-    let authenticated = false;
-
-    const cleanupPeer = () => {
-      if (this.hostClients.has(conn.peer)) {
-        this.hostClients.delete(conn.peer);
-        this.syncHostPeersList();
-        void this.broadcastPeersFromHost();
-      }
-    };
-
-    conn.on('data', (raw) => {
-      if (seq !== this.sessionSeq || !this.roomAesKey) return;
-      void (async () => {
-        if (!this.roomAesKey) return;
-        const msg = await decryptWireMessage(raw, this.roomAesKey);
-        if (!msg) {
-          // Reject tampered or wrong-room messages immediately
-          conn.close();
-          return;
-        }
-
-        if (msg.type === 'sync:hello') {
-          authenticated = true;
-          const peerInfo: ConnectedPeerInfo = {
-            peerId: conn.peer,
-            deviceId: msg.deviceId,
-            deviceName: msg.deviceName || 'Perangkat Terhubung',
-            connectedAt: new Date().toISOString(),
-          };
-          this.hostClients.set(conn.peer, { conn, info: peerInfo });
-          this.syncHostPeersList();
-
-          this.status = 'syncing';
-          this.emit();
-
-          const snapshot = await collectFullSnapshotFromDb(this.database);
-          await this.sendEncrypted(conn, {
-            type: 'sync:welcome',
-            hostDeviceId: this.config.deviceId,
-            hostDeviceName: this.config.deviceName,
-            peers: this.connectedPeers,
-            snapshot,
-          });
-
-          this.config.lastSyncedAt = new Date().toISOString();
-          saveLiveSyncConfig(this.config, this.storage);
-          this.status = 'hosting';
-          this.emit();
-
-          await this.broadcastPeersFromHost(conn.peer);
-          return;
-        }
-
-        if (!authenticated) {
-          conn.close();
-          return;
-        }
-
-        if (msg.type === 'sync:delta') {
-          this.status = 'syncing';
-          this.emit();
-          this.applyingRemote = true;
-          try {
-            await applyRemoteDeltaToDb(msg.delta, this.database);
-          } finally {
-            this.applyingRemote = false;
-          }
-          this.config.lastSyncedAt = new Date().toISOString();
-          saveLiveSyncConfig(this.config, this.storage);
-          this.status = 'hosting';
-          this.emit();
-
-          await this.sendEncrypted(conn, { type: 'sync:ack', msgId: msg.msgId });
-          await this.broadcastEncryptedFromHost(msg, conn.peer);
-          return;
-        }
-
-        if (msg.type === 'sync:snapshot') {
-          this.status = 'syncing';
-          this.emit();
-          this.applyingRemote = true;
-          try {
-            await applyRemoteSnapshotToDb(msg.snapshot, this.database);
-          } finally {
-            this.applyingRemote = false;
-          }
-          this.config.lastSyncedAt = new Date().toISOString();
-          saveLiveSyncConfig(this.config, this.storage);
-          this.status = 'hosting';
-          this.emit();
-
-          await this.sendEncrypted(conn, { type: 'sync:ack', msgId: msg.msgId });
-          await this.broadcastEncryptedFromHost(msg, conn.peer);
-        }
-      })();
-    });
-
-    conn.on('close', cleanupPeer);
-    conn.on('error', cleanupPeer);
-  }
-
-  private syncHostPeersList() {
-    this.connectedPeers = Array.from(this.hostClients.values()).map((entry) => entry.info);
-    this.emit();
-  }
-
-  private async broadcastPeersFromHost(excludePeerId?: string) {
-    await this.broadcastEncryptedFromHost(
-      {
-        type: 'sync:peers',
-        peers: this.connectedPeers,
-      },
-      excludePeerId
-    );
-  }
-
-  private async broadcastEncryptedFromHost(
-    msg: LiveSyncWireMessage,
-    excludePeerId?: string
-  ): Promise<void> {
-    if (!this.roomAesKey) return;
-    const envelope = await encryptWireMessage(msg, this.roomAesKey);
-    for (const [peerId, entry] of this.hostClients.entries()) {
-      if (peerId === excludePeerId || !entry.conn.open) continue;
-      try {
-        entry.conn.send(envelope);
-      } catch {
-        // ignore broken peer; close event cleans it up
-      }
-    }
-  }
-
-  public async joinHost(options: { roomCode: string; deviceName?: string }): Promise<void> {
+  public async joinHost(options: {
+    roomCode: string;
+    deviceName?: string;
+    relayIndex?: number;
+  }): Promise<void> {
     this.installDbHooks();
     const roomCode = normalizeRoomCode(options.roomCode);
     if (!isValidRoomCode(roomCode)) {
       this.status = 'error';
-      this.lastError = 'Kode sesi tidak valid. Masukkan kode 8 karakter dari Host (contoh: K7M9-P4X2).';
+      this.lastError = 'Kode sesi tidak valid. Masukkan kode 16 karakter dari Host (contoh: K7M9-P4X2-W8R3-H5T6).';
       this.emit();
       return;
     }
 
     const deviceName = options.deviceName?.trim() || this.config.deviceName;
+    const relayIndex = options.relayIndex ?? this.config.relayIndex ?? 0;
+
     this.sessionSeq += 1;
     const seq = this.sessionSeq;
 
     this.clearTimers();
-    this.teardownPeerOnly();
+    this.teardownConnectionOnly();
 
     this.config = {
       ...this.config,
       enabled: true,
       role: 'client',
       roomCode,
+      relayIndex,
       deviceName,
     };
     saveLiveSyncConfig(this.config, this.storage);
 
     this.status = 'connecting';
     this.lastError = null;
-    this.connectedPeers = [];
+    this.peersMap.clear();
+    this.activeHostDeviceId = null;
     this.reconnectAttempt = 0;
     this.emit();
 
-    await this.openClientSession(seq);
+    await this.openRoomSession(seq);
   }
 
-  private async openClientSession(seq: number): Promise<void> {
-    if (seq !== this.sessionSeq || !this.config.enabled || this.config.role !== 'client') return;
+  private async openRoomSession(seq: number): Promise<void> {
+    if (seq !== this.sessionSeq || !this.config.enabled) return;
 
     try {
-      const [hostPeerId, aesKey] = await Promise.all([
-        deriveHostPeerId(this.config.roomCode),
+      const [topic, aesKey] = await Promise.all([
+        deriveRoomTopic(this.config.roomCode),
         deriveRoomAesKey(this.config.roomCode),
       ]);
       if (seq !== this.sessionSeq) return;
+
       this.roomAesKey = aesKey;
+      this.reassembler.clear();
+      this.teardownConnectionOnly();
 
-      this.teardownPeerOnly();
-      const peer = await this.peerFactory();
-      if (seq !== this.sessionSeq) {
-        peer.destroy();
-        return;
-      }
-      this.peer = peer;
+      const conn = this.transportFactory(
+        topic,
+        {
+          onReady: (relayIndex) => {
+            if (seq !== this.sessionSeq || this.connection !== conn) return;
+            this.reconnectAttempt = 0;
+            if (this.config.relayIndex !== relayIndex) {
+              this.config = { ...this.config, relayIndex };
+              saveLiveSyncConfig(this.config, this.storage);
+            }
+            this.lastError = null;
 
-      peer.on('open', () => {
-        if (seq !== this.sessionSeq || this.peer !== peer) return;
-        const conn = peer.connect(hostPeerId, {
-          reliable: true,
-          serialization: 'json',
-        });
-        this.clientConn = conn;
-
-        conn.on('open', () => {
-          if (seq !== this.sessionSeq || this.clientConn !== conn) return;
-          this.reconnectAttempt = 0;
-          this.status = 'syncing';
-          this.lastError = null;
-          this.emit();
-
-          void this.sendEncrypted(conn, {
-            type: 'sync:hello',
-            deviceId: this.config.deviceId,
-            deviceName: this.config.deviceName,
-          });
-        });
-
-        conn.on('data', (raw) => {
-          if (seq !== this.sessionSeq || this.clientConn !== conn || !this.roomAesKey) return;
-          void this.handleClientMessage(raw, conn, seq);
-        });
-
-        conn.on('close', () => {
-          if (seq !== this.sessionSeq || this.clientConn !== conn) return;
-          this.clientConn = null;
-          this.connectedPeers = [];
-          if (this.config.enabled) {
+            if (this.config.role === 'host') {
+              this.status = 'hosting';
+              this.emit();
+              void this.publishMessage({
+                type: 'sync:host_online',
+                senderId: this.config.deviceId,
+                deviceName: this.config.deviceName,
+              });
+            } else {
+              this.status = 'waiting_host';
+              this.emit();
+              this.startClientHelloHandshake(seq);
+            }
+            this.startHeartbeatLoop(seq);
+          },
+          onMessage: (rawPayload) => {
+            if (seq !== this.sessionSeq || this.connection !== conn || !this.roomAesKey) return;
+            void this.handleIncomingFrame(rawPayload, seq);
+          },
+          onError: (message) => {
+            if (seq !== this.sessionSeq || this.connection !== conn) return;
+            this.lastError = message;
+            this.emit();
+          },
+          onClose: () => {
+            if (seq !== this.sessionSeq || this.connection !== conn) return;
+            this.connection = null;
+            this.stopAuxTimers();
+            if (!this.config.enabled) {
+              this.status = 'off';
+              this.emit();
+              return;
+            }
             this.status = 'reconnecting';
-            this.lastError = 'Host sedang offline. Akan menyambung otomatis saat Host aktif lagi.';
+            if (!this.lastError) {
+              this.lastError = 'Koneksi relay terputus. Mencoba menyambung ulang secara otomatis...';
+            }
             this.emit();
             this.scheduleReconnect(seq);
-          } else {
-            this.status = 'off';
-            this.emit();
-          }
-        });
+          },
+        },
+        this.config.relayIndex
+      );
 
-        conn.on('error', () => {
-          if (seq !== this.sessionSeq || this.clientConn !== conn) return;
-          this.status = 'reconnecting';
-          this.lastError = 'Koneksi ke Host terganggu. Mencoba menyambung ulang...';
-          this.emit();
-          this.scheduleReconnect(seq);
-        });
-      });
-
-      peer.on('error', (err) => {
-        if (seq !== this.sessionSeq || this.peer !== peer) return;
-        const errType = err?.type ?? '';
-        if (errType === 'peer-unavailable') {
-          this.status = 'reconnecting';
-          this.lastError =
-            'Host dengan kode tersebut belum aktif. Pastikan Host sudah menekan "Jalankan Live Sync".';
-          this.emit();
-          this.scheduleReconnect(seq);
-          return;
-        }
-        this.status = 'reconnecting';
-        this.lastError =
-          err?.message || 'Gagal menghubungi Host. Mencoba menyambung ulang secara otomatis...';
-        this.emit();
-        this.scheduleReconnect(seq);
-      });
+      this.connection = conn;
     } catch (error) {
       if (seq !== this.sessionSeq) return;
       this.status = 'error';
       this.lastError =
-        error instanceof Error ? error.message : 'Gagal menyambung ke Host Live Sync.';
+        error instanceof Error ? error.message : 'Gagal memulai sesi Live Sync.';
       this.emit();
     }
   }
 
-  private async handleClientMessage(
-    raw: unknown,
-    conn: SyncDataConnectionLike,
-    seq: number
-  ): Promise<void> {
+  private startClientHelloHandshake(seq: number) {
+    if (this.helloRetryTimer !== null) {
+      clearInterval(this.helloRetryTimer);
+      this.helloRetryTimer = null;
+    }
+
+    const sendHello = () => {
+      if (seq !== this.sessionSeq || !this.connection?.isOpen) return;
+      void this.publishMessage({
+        type: 'sync:hello',
+        senderId: this.config.deviceId,
+        deviceName: this.config.deviceName,
+      });
+    };
+
+    sendHello();
+
+    let attempts = 0;
+    this.helloRetryTimer = setInterval(() => {
+      if (seq !== this.sessionSeq || this.status !== 'waiting_host') {
+        if (this.helloRetryTimer !== null) {
+          clearInterval(this.helloRetryTimer);
+          this.helloRetryTimer = null;
+        }
+        return;
+      }
+      attempts += 1;
+      if (attempts <= 6) {
+        sendHello();
+      }
+    }, 5_000);
+  }
+
+  private startHeartbeatLoop(seq: number) {
+    if (this.heartbeatTimer !== null) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+
+    this.heartbeatTimer = setInterval(() => {
+      if (seq !== this.sessionSeq || !this.connection?.isOpen) return;
+      void this.publishMessage({
+        type: 'sync:heartbeat',
+        senderId: this.config.deviceId,
+        role: this.config.role,
+        deviceName: this.config.deviceName,
+      });
+
+      // Prune peers that haven't been heard from in 80 seconds
+      const cutoff = Date.now() - 80_000;
+      let changed = false;
+      for (const [id, peer] of this.peersMap.entries()) {
+        if (new Date(peer.lastSeenAt).getTime() < cutoff) {
+          this.peersMap.delete(id);
+          changed = true;
+        }
+      }
+      if (changed) {
+        if (this.config.role === 'client' && this.activeHostDeviceId && !this.peersMap.has(this.activeHostDeviceId)) {
+          this.status = 'waiting_host';
+        }
+        this.emit();
+      }
+    }, 25_000);
+  }
+
+  private async handleIncomingFrame(rawText: string, seq: number): Promise<void> {
     if (seq !== this.sessionSeq || !this.roomAesKey) return;
-    const msg = await decryptWireMessage(raw, this.roomAesKey);
+    const msg = await this.reassembler.ingest(rawText, this.roomAesKey);
     if (!msg) return;
+    if (msg.senderId === this.config.deviceId) return; // Ignore own echoed pub/sub packet
+
+    const nowIso = new Date().toISOString();
+
+    if (msg.type === 'sync:heartbeat') {
+      const existing = this.peersMap.get(msg.senderId);
+      if (existing) {
+        this.peersMap.set(msg.senderId, {
+          ...existing,
+          deviceName: msg.deviceName || existing.deviceName,
+          lastSeenAt: nowIso,
+        });
+      }
+      return;
+    }
+
+    if (msg.type === 'sync:bye') {
+      if (this.peersMap.delete(msg.senderId)) {
+        if (this.config.role === 'host') {
+          this.emit();
+          await this.publishPeersFromHost();
+        } else {
+          if (msg.senderId === this.activeHostDeviceId) {
+            this.activeHostDeviceId = null;
+            this.peersMap.clear();
+            this.status = 'waiting_host';
+            this.lastError = null;
+          }
+          this.emit();
+        }
+      }
+      return;
+    }
+
+    // Host-side message handling
+    if (this.config.role === 'host') {
+      if (msg.type === 'sync:hello') {
+        this.peersMap.set(msg.senderId, {
+          deviceId: msg.senderId,
+          deviceName: msg.deviceName || 'Perangkat Terhubung',
+          role: 'client',
+          connectedAt: nowIso,
+          lastSeenAt: nowIso,
+        });
+        this.status = 'syncing';
+        this.emit();
+
+        const snapshot = await collectFullSnapshotFromDb(this.database);
+        await this.publishMessage({
+          type: 'sync:welcome',
+          senderId: this.config.deviceId,
+          targetDeviceId: msg.senderId,
+          hostDeviceName: this.config.deviceName,
+          peers: Array.from(this.peersMap.values()),
+          snapshot,
+        });
+
+        this.config.lastSyncedAt = nowIso;
+        saveLiveSyncConfig(this.config, this.storage);
+        this.status = 'hosting';
+        this.emit();
+        await this.publishPeersFromHost();
+        return;
+      }
+
+      if (msg.type === 'sync:delta') {
+        this.touchPeer(msg.senderId, nowIso);
+        this.status = 'syncing';
+        this.emit();
+        this.applyingRemote = true;
+        try {
+          await applyRemoteDeltaToDb(msg.delta, this.database);
+        } finally {
+          this.applyingRemote = false;
+        }
+        this.config.lastSyncedAt = nowIso;
+        saveLiveSyncConfig(this.config, this.storage);
+        this.status = 'hosting';
+        this.emit();
+        return;
+      }
+
+      if (msg.type === 'sync:snapshot') {
+        this.touchPeer(msg.senderId, nowIso);
+        this.status = 'syncing';
+        this.emit();
+        this.applyingRemote = true;
+        try {
+          await applyRemoteSnapshotToDb(msg.snapshot, this.database);
+        } finally {
+          this.applyingRemote = false;
+        }
+        this.config.lastSyncedAt = nowIso;
+        saveLiveSyncConfig(this.config, this.storage);
+        this.status = 'hosting';
+        this.emit();
+      }
+      return;
+    }
+
+    // Client-side message handling
+    if (msg.type === 'sync:host_online') {
+      await this.publishMessage({
+        type: 'sync:hello',
+        senderId: this.config.deviceId,
+        deviceName: this.config.deviceName,
+      });
+      return;
+    }
 
     if (msg.type === 'sync:welcome') {
+      if (msg.targetDeviceId !== this.config.deviceId) return;
+
+      if (this.helloRetryTimer !== null) {
+        clearInterval(this.helloRetryTimer);
+        this.helloRetryTimer = null;
+      }
+
+      this.status = 'syncing';
+      this.emit();
+
       this.applyingRemote = true;
       try {
         await applyRemoteSnapshotToDb(msg.snapshot, this.database);
@@ -857,20 +791,28 @@ export class LiveSyncManager {
         this.applyingRemote = false;
       }
 
-      const hostEntry: ConnectedPeerInfo = {
-        peerId: conn.peer,
-        deviceId: msg.hostDeviceId,
+      this.activeHostDeviceId = msg.senderId;
+      this.peersMap.clear();
+      this.peersMap.set(msg.senderId, {
+        deviceId: msg.senderId,
         deviceName: msg.hostDeviceName || 'Host Finora',
-        connectedAt: new Date().toISOString(),
-      };
-      this.connectedPeers = [hostEntry, ...msg.peers.filter((p) => p.deviceId !== this.config.deviceId)];
-      this.config.lastSyncedAt = new Date().toISOString();
+        role: 'host',
+        connectedAt: nowIso,
+        lastSeenAt: nowIso,
+      });
+      for (const p of msg.peers) {
+        if (p.deviceId !== this.config.deviceId) {
+          this.peersMap.set(p.deviceId, p);
+        }
+      }
+
+      this.config.lastSyncedAt = nowIso;
       saveLiveSyncConfig(this.config, this.storage);
       this.status = 'connected';
       this.lastError = null;
       this.emit();
 
-      // Push any queued offline mutations, or push local snapshot so Host gets client's pre-existing records
+      // Push queued offline mutations or local snapshot so Host merges client's pre-existing unique records
       if (!isDeltaEmpty(this.outbox)) {
         await this.flushOutbox();
       } else {
@@ -880,17 +822,22 @@ export class LiveSyncManager {
     }
 
     if (msg.type === 'sync:peers') {
-      const hostOnly = this.connectedPeers.slice(0, 1);
-      this.connectedPeers = [
-        ...hostOnly,
-        ...msg.peers.filter((p) => p.deviceId !== this.config.deviceId),
-      ];
+      const hostInfo = this.activeHostDeviceId ? this.peersMap.get(this.activeHostDeviceId) : undefined;
+      this.peersMap.clear();
+      if (hostInfo) {
+        this.peersMap.set(hostInfo.deviceId, hostInfo);
+      }
+      for (const p of msg.peers) {
+        if (p.deviceId !== this.config.deviceId) {
+          this.peersMap.set(p.deviceId, p);
+        }
+      }
       this.emit();
       return;
     }
 
     if (msg.type === 'sync:delta') {
-      if (msg.originDeviceId === this.config.deviceId) return;
+      this.touchPeer(msg.senderId, nowIso);
       this.status = 'syncing';
       this.emit();
       this.applyingRemote = true;
@@ -899,7 +846,7 @@ export class LiveSyncManager {
       } finally {
         this.applyingRemote = false;
       }
-      this.config.lastSyncedAt = new Date().toISOString();
+      this.config.lastSyncedAt = nowIso;
       saveLiveSyncConfig(this.config, this.storage);
       this.status = 'connected';
       this.emit();
@@ -907,7 +854,7 @@ export class LiveSyncManager {
     }
 
     if (msg.type === 'sync:snapshot') {
-      if (msg.originDeviceId === this.config.deviceId) return;
+      this.touchPeer(msg.senderId, nowIso);
       this.status = 'syncing';
       this.emit();
       this.applyingRemote = true;
@@ -916,28 +863,39 @@ export class LiveSyncManager {
       } finally {
         this.applyingRemote = false;
       }
-      this.config.lastSyncedAt = new Date().toISOString();
+      this.config.lastSyncedAt = nowIso;
       saveLiveSyncConfig(this.config, this.storage);
       this.status = 'connected';
-      this.emit();
-      return;
-    }
-
-    if (msg.type === 'sync:ack') {
-      this.config.lastSyncedAt = new Date().toISOString();
-      saveLiveSyncConfig(this.config, this.storage);
       this.emit();
     }
   }
 
-  private async sendEncrypted(
-    conn: SyncDataConnectionLike,
-    msg: LiveSyncWireMessage
-  ): Promise<boolean> {
-    if (!conn.open || !this.roomAesKey) return false;
+  private touchPeer(deviceId: string, nowIso: string) {
+    const existing = this.peersMap.get(deviceId);
+    if (existing) {
+      this.peersMap.set(deviceId, { ...existing, lastSeenAt: nowIso });
+    }
+  }
+
+  private async publishPeersFromHost() {
+    await this.publishMessage({
+      type: 'sync:peers',
+      senderId: this.config.deviceId,
+      peers: Array.from(this.peersMap.values()),
+    });
+  }
+
+  private async publishMessage(msg: LiveSyncWireMessage): Promise<boolean> {
+    if (!this.connection || !this.connection.isOpen || !this.roomAesKey) {
+      return false;
+    }
     try {
-      const envelope = await encryptWireMessage(msg, this.roomAesKey);
-      conn.send(envelope);
+      const frames = await encryptWireToFrames(msg, this.roomAesKey);
+      for (const frame of frames) {
+        if (!this.connection.publish(frame)) {
+          return false;
+        }
+      }
       return true;
     } catch {
       return false;
@@ -946,36 +904,27 @@ export class LiveSyncManager {
 
   public async flushOutbox(): Promise<boolean> {
     if (isDeltaEmpty(this.outbox)) return true;
+    if (!this.connection || !this.connection.isOpen) return false;
+    if (this.config.role === 'client' && this.status !== 'connected' && this.status !== 'syncing') {
+      return false;
+    }
+    if (this.config.role === 'host' && this.peersMap.size === 0) {
+      return false;
+    }
 
     const deltaToSend: SyncDeltaPayload = {
       upserts: { ...this.outbox.upserts },
       deletes: { ...this.outbox.deletes },
     };
 
-    const msg: LiveSyncWireMessage = {
+    const ok = await this.publishMessage({
       type: 'sync:delta',
+      senderId: this.config.deviceId,
       msgId: generateId('msg'),
-      originDeviceId: this.config.deviceId,
       sentAt: new Date().toISOString(),
       delta: deltaToSend,
-    };
+    });
 
-    if (this.config.role === 'host') {
-      if (this.hostClients.size === 0) return false;
-      this.outbox = { upserts: {}, deletes: {} };
-      saveOutboxDelta(this.outbox, this.storage);
-      await this.broadcastEncryptedFromHost(msg);
-      this.config.lastSyncedAt = new Date().toISOString();
-      saveLiveSyncConfig(this.config, this.storage);
-      this.emit();
-      return true;
-    }
-
-    if (!this.clientConn || !this.clientConn.open) {
-      return false;
-    }
-
-    const ok = await this.sendEncrypted(this.clientConn, msg);
     if (ok) {
       this.outbox = { upserts: {}, deletes: {} };
       saveOutboxDelta(this.outbox, this.storage);
@@ -987,29 +936,18 @@ export class LiveSyncManager {
   }
 
   public async pushFullSnapshot(): Promise<boolean> {
+    if (!this.connection || !this.connection.isOpen) return false;
+    if (this.config.role === 'host' && this.peersMap.size === 0) return false;
+
     const snapshot = await collectFullSnapshotFromDb(this.database);
-    const msg: LiveSyncWireMessage = {
+    const ok = await this.publishMessage({
       type: 'sync:snapshot',
+      senderId: this.config.deviceId,
       msgId: generateId('snap'),
-      originDeviceId: this.config.deviceId,
       sentAt: new Date().toISOString(),
       snapshot,
-    };
+    });
 
-    if (this.config.role === 'host') {
-      if (this.hostClients.size === 0) return false;
-      await this.broadcastEncryptedFromHost(msg);
-      this.config.lastSyncedAt = new Date().toISOString();
-      saveLiveSyncConfig(this.config, this.storage);
-      this.emit();
-      return true;
-    }
-
-    if (!this.clientConn || !this.clientConn.open) {
-      return false;
-    }
-
-    const ok = await this.sendEncrypted(this.clientConn, msg);
     if (ok) {
       this.config.lastSyncedAt = new Date().toISOString();
       saveLiveSyncConfig(this.config, this.storage);
@@ -1019,17 +957,38 @@ export class LiveSyncManager {
   }
 
   public stop(): void {
+    const conn = this.connection;
+    const key = this.roomAesKey;
+    const senderId = this.config.deviceId;
+
     this.sessionSeq += 1;
     this.config = { ...this.config, enabled: false };
     saveLiveSyncConfig(this.config, this.storage);
     this.clearTimers();
-    this.teardownPeerOnly();
+
+    this.connection = null;
     this.roomAesKey = null;
+    this.reassembler.clear();
+    this.peersMap.clear();
+    this.activeHostDeviceId = null;
     this.status = 'off';
-    this.connectedPeers = [];
     this.lastError = null;
     this.reconnectAttempt = 0;
     this.emit();
+
+    if (conn) {
+      if (conn.isOpen && key) {
+        void encryptWireToFrames({ type: 'sync:bye', senderId }, key)
+          .then((frames) => {
+            for (const f of frames) conn.publish(f);
+          })
+          .finally(() => {
+            conn.close();
+          });
+      } else {
+        conn.close();
+      }
+    }
   }
 
   private scheduleReconnect(seq: number) {
@@ -1037,20 +996,28 @@ export class LiveSyncManager {
     if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
     }
-    const delayMs = Math.min(15_000, 2_000 * Math.pow(2, this.reconnectAttempt));
+    const delayMs = Math.min(20_000, 3_000 * Math.pow(2, this.reconnectAttempt));
     this.reconnectAttempt = Math.min(3, this.reconnectAttempt + 1);
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       if (seq !== this.sessionSeq || !this.config.enabled) return;
-      if (this.config.role === 'host') {
-        void this.openHostSession(seq);
-      } else {
-        void this.openClientSession(seq);
-      }
+      void this.openRoomSession(seq);
     }, delayMs);
   }
 
+  private stopAuxTimers() {
+    if (this.helloRetryTimer !== null) {
+      clearInterval(this.helloRetryTimer);
+      this.helloRetryTimer = null;
+    }
+    if (this.heartbeatTimer !== null) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+  }
+
   private clearTimers() {
+    this.stopAuxTimers();
     if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -1061,32 +1028,14 @@ export class LiveSyncManager {
     }
   }
 
-  private teardownPeerOnly() {
-    for (const entry of this.hostClients.values()) {
+  private teardownConnectionOnly() {
+    if (this.connection) {
       try {
-        entry.conn.close();
+        this.connection.close();
       } catch {
         // ignore
       }
-    }
-    this.hostClients.clear();
-
-    if (this.clientConn) {
-      try {
-        this.clientConn.close();
-      } catch {
-        // ignore
-      }
-      this.clientConn = null;
-    }
-
-    if (this.peer) {
-      try {
-        this.peer.destroy();
-      } catch {
-        // ignore
-      }
-      this.peer = null;
+      this.connection = null;
     }
   }
 }

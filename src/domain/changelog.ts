@@ -27,6 +27,34 @@ export const CHANGELOG_CHANGE_LABELS: Record<ChangelogChangeType, string> = {
 
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: '1.6.2',
+    date: '2026-12-25',
+    title: 'Perbaikan Koneksi Live Sync (WSS E2E + PBKDF2 100k + Kode Sesi 16 Karakter)',
+    summary:
+      'Mengganti server signaling publik PeerJS yang memutus koneksi secara berulang dengan saluran WSS sementara berenkripsi PBKDF2 100.000 iterasi + AES-256-GCM dan kode sesi 16 karakter (80-bit) agar stabil lintas HP 4G dan Laptop Wi-Fi.',
+    highlights: [
+      'Stabil Lintas 4G & Wi-Fi',
+      'Kode Sesi 16 Karakter (80-bit)',
+      'PBKDF2 100k + AES-256-GCM',
+      'Failover Otomatis 2 Relay',
+      'Chunking Otomatis Database Besar',
+    ],
+    changes: [
+      {
+        type: 'fixed',
+        title: 'Mengatasi Gagal Sambung & Request Berulang pada Live Sync',
+        description:
+          'Menghapus ketergantungan pada server publik PeerJS yang memutus handshake (close 1000) dan menggantinya dengan klien MQTT-over-WSS ringan tanpa dependensi eksternal (1 koneksi WebSocket stabil dengan failover otomatis HiveMQ ke EMQX).',
+      },
+      {
+        type: 'improved',
+        title: 'Penguatan Keamanan E2E: Kode 16 Karakter (80-bit) & PBKDF2 100.000 Iterasi',
+        description:
+          'Memperpanjang Kode Sesi menjadi 16 karakter (XXXX-XXXX-XXXX-XXXX), menurunkan topik dan kunci AES-256-GCM melalui PBKDF2-HMAC-SHA256 100.000 iterasi di browser, mengirim pesan tanpa penyimpanan (retain=false), serta memecah paket besar secara otomatis.',
+      },
+    ],
+  },
+  {
     version: '1.6.1',
     date: '2026-12-25',
     title: 'Live Sync 1-Klik Langsung di Browser (Tanpa Terminal) & Perbaikan Modal Mobile',

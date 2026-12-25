@@ -26,7 +26,7 @@ function buildCspHeader(nonce: string, request: NextRequest): string {
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data: blob:`,
     `font-src 'self'`,
-    `connect-src 'self' https://0.peerjs.com wss://0.peerjs.com`,
+    `connect-src 'self' wss://broker.hivemq.com:8884 wss://broker.emqx.io:8084`,
     `worker-src 'self'`,
     `manifest-src 'self'`,
     `object-src 'none'`,

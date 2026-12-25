@@ -55,22 +55,25 @@ export type LiveSyncStatus =
   | 'starting'
   | 'hosting'
   | 'connecting'
+  | 'waiting_host'
   | 'connected'
   | 'syncing'
   | 'reconnecting'
   | 'error';
 
 export interface ConnectedPeerInfo {
-  peerId: string;
   deviceId: string;
   deviceName: string;
+  role: LiveSyncRole;
   connectedAt: string;
+  lastSeenAt: string;
 }
 
 export interface LiveSyncConfig {
   enabled: boolean;
   role: LiveSyncRole;
   roomCode: string;
+  relayIndex: number;
   deviceId: string;
   deviceName: string;
   lastSyncedAt: string | null;
@@ -82,47 +85,69 @@ export interface EncryptedEnvelope {
   ct: string;
 }
 
+export interface EncryptedChunkEnvelope {
+  v: 2;
+  tid: string;
+  iv: string;
+  i: number;
+  n: number;
+  d: string;
+}
+
 export type LiveSyncWireMessage =
   | {
+      type: 'sync:host_online';
+      senderId: string;
+      deviceName: string;
+    }
+  | {
       type: 'sync:hello';
-      deviceId: string;
+      senderId: string;
       deviceName: string;
     }
   | {
       type: 'sync:welcome';
-      hostDeviceId: string;
+      senderId: string;
+      targetDeviceId: string;
       hostDeviceName: string;
       peers: ConnectedPeerInfo[];
       snapshot: SyncSnapshotMap;
     }
   | {
       type: 'sync:delta';
+      senderId: string;
       msgId: string;
-      originDeviceId: string;
       sentAt: string;
       delta: SyncDeltaPayload;
     }
   | {
       type: 'sync:snapshot';
+      senderId: string;
       msgId: string;
-      originDeviceId: string;
       sentAt: string;
       snapshot: SyncSnapshotMap;
     }
   | {
       type: 'sync:peers';
+      senderId: string;
       peers: ConnectedPeerInfo[];
     }
   | {
-      type: 'sync:ack';
-      msgId: string;
+      type: 'sync:heartbeat';
+      senderId: string;
+      role: LiveSyncRole;
+      deviceName: string;
+    }
+  | {
+      type: 'sync:bye';
+      senderId: string;
     };
 
 // Unambiguous uppercase alphanumeric set (excludes 0, O, 1, I)
 const ROOM_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 export function generateRoomCode(): string {
-  const bytes = new Uint8Array(8);
+  const bytes = new Uint8Array(16);
   if (typeof globalThis.crypto !== 'undefined' && globalThis.crypto.getRandomValues) {
     globalThis.crypto.getRandomValues(bytes);
   } else {
@@ -131,10 +156,10 @@ export function generateRoomCode(): string {
     }
   }
   let raw = '';
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 16; i++) {
     raw += ROOM_CODE_ALPHABET[(bytes[i] ?? 0) % ROOM_CODE_ALPHABET.length];
   }
-  return `${raw.slice(0, 4)}-${raw.slice(4)}`;
+  return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}`;
 }
 
 export function normalizeRoomCode(raw: string): string {
@@ -142,20 +167,49 @@ export function normalizeRoomCode(raw: string): string {
   if (!trimmed) return '';
   const withoutScheme = trimmed.replace(/^finora-room:\/\//i, '').split(/[?#]/)[0] ?? '';
   const cleaned = withoutScheme.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (cleaned.length < 6 || cleaned.length > 16) return '';
+  if (cleaned.length < 8 || cleaned.length > 24) return '';
+  if (cleaned.length === 16) {
+    return `${cleaned.slice(0, 4)}-${cleaned.slice(4, 8)}-${cleaned.slice(8, 12)}-${cleaned.slice(12, 16)}`;
+  }
+  if (cleaned.length === 12) {
+    return `${cleaned.slice(0, 4)}-${cleaned.slice(4, 8)}-${cleaned.slice(8, 12)}`;
+  }
   if (cleaned.length === 8) {
     return `${cleaned.slice(0, 4)}-${cleaned.slice(4)}`;
   }
   return cleaned;
 }
 
-export function isValidRoomCode(raw: string): boolean {
-  return normalizeRoomCode(raw).length >= 6;
+export function parseRoomPairingInput(raw: string): { roomCode: string; relayIndex: number } | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const roomCode = normalizeRoomCode(trimmed);
+  if (!roomCode) return null;
+
+  let relayIndex = 0;
+  const queryStart = trimmed.indexOf('?');
+  if (queryStart >= 0) {
+    try {
+      const params = new URLSearchParams(trimmed.slice(queryStart + 1));
+      const r = Number.parseInt(params.get('r') ?? '0', 10);
+      if (Number.isInteger(r) && r >= 0 && r < 4) {
+        relayIndex = r;
+      }
+    } catch {
+      relayIndex = 0;
+    }
+  }
+  return { roomCode, relayIndex };
 }
 
-export function buildRoomPairingUri(roomCode: string): string {
+export function isValidRoomCode(raw: string): boolean {
+  return normalizeRoomCode(raw).length >= 8;
+}
+
+export function buildRoomPairingUri(roomCode: string, relayIndex = 0): string {
   const normalized = normalizeRoomCode(roomCode);
-  return normalized ? `finora-room://${normalized}` : '';
+  if (!normalized) return '';
+  return relayIndex > 0 ? `finora-room://${normalized}?r=${relayIndex}` : `finora-room://${normalized}`;
 }
 
 export function isEncryptedEnvelope(value: unknown): value is EncryptedEnvelope {
@@ -167,6 +221,25 @@ export function isEncryptedEnvelope(value: unknown): value is EncryptedEnvelope 
     candidate.iv.length > 0 &&
     typeof candidate.ct === 'string' &&
     candidate.ct.length > 0
+  );
+}
+
+export function isEncryptedChunkEnvelope(value: unknown): value is EncryptedChunkEnvelope {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    candidate.v === 2 &&
+    typeof candidate.tid === 'string' &&
+    candidate.tid.length > 0 &&
+    typeof candidate.iv === 'string' &&
+    candidate.iv.length > 0 &&
+    typeof candidate.i === 'number' &&
+    typeof candidate.n === 'number' &&
+    candidate.n > 0 &&
+    candidate.n <= 256 &&
+    candidate.i >= 0 &&
+    candidate.i < candidate.n &&
+    typeof candidate.d === 'string'
   );
 }
 
