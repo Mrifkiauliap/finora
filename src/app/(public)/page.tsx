@@ -34,17 +34,17 @@ const SUPPORTING_SPEC_MODULES = [
   },
   {
     index: '04',
-    category: 'Evaluasi & Impor',
-    title: 'Analitik Sankey, Forecast & Mutasi CSV',
+    category: 'Evaluasi, OCR & Impor',
+    title: 'Pindai Struk OCR Lokal, Sankey & Mutasi CSV',
     description:
-      'Impor mutasi rekening dari berkas CSV dengan pencegah duplikat, tinjau proyeksi saldo 7/30/90 hari, diagram alur kas Sankey, hingga cetak laporan bulanan ukuran A4.',
+      'Pindai foto struk belanja atau screenshot transfer langsung di browser tanpa unggah ke server, impor mutasi CSV dengan pencegah duplikat, tinjau proyeksi 7/30/90 hari, hingga cetak laporan A4.',
   },
   {
     index: '05',
-    category: 'Portabilitas',
-    title: 'Sync P2P WebRTC & Cadangan AES-256-GCM',
+    category: 'Live Sync & Portabilitas',
+    title: 'Live Sync 1-Klik (E2E) & Cadangan AES-256-GCM',
     description:
-      'Kirim data langsung dari ponsel ke laptop lewat kode QR WebRTC terenkripsi tanpa perantara cloud, atau simpan berkas cadangan JSON berverifikasi checksum SHA-256.',
+      'Sinkronkan transaksi secara real-time dua arah antara HP dan laptop cukup dengan Kode Sesi atau 1x pindai QR terenkripsi AES-256-GCM tanpa database cloud, atau simpan cadangan JSON SHA-256.',
   },
 ] as const;
 
@@ -92,15 +92,15 @@ const WORKFLOW_STAGES = [
   },
   {
     step: '03',
-    title: 'Catat kas & pisahkan target',
+    title: 'Catat kas, pindai struk & target',
     detail:
-      'Gunakan keypad kalkulator nominal untuk transaksi harian dan sisihkan tabungan ke Target Keuangan tanpa mengacaukan laporan biaya.',
+      'Gunakan keypad kalkulator atau Pindai Struk OCR lokal untuk mencatat harian, lalu sisihkan tabungan ke Target Keuangan tanpa mengacaukan laporan biaya.',
   },
   {
     step: '04',
-    title: 'Evaluasi & cadangkan mandiri',
+    title: 'Live Sync & cadangkan mandiri',
     detail:
-      'Periksa Tinjauan Bulanan, sinkronkan perangkat via P2P QR bila perlu, dan unduh berkas cadangan JSON terenkripsi secara berkala.',
+      'Aktifkan Live Sync 1-klik untuk sinkronisasi otomatis HP-Laptop terenkripsi E2E, tinjau laporan bulanan, dan unduh cadangan JSON berkala.',
   },
 ] as const;
 
@@ -113,17 +113,17 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'Di mana data transaksi keuangan saya disimpan?',
     answer:
-      'Seluruh catatan keuangan disimpan langsung di database IndexedDB pada browser perangkat Anda sendiri. Data transaksi tidak dikirim ke server kami dan tidak dibaca oleh pihak ketiga.',
+      'Seluruh catatan keuangan disimpan langsung di database IndexedDB pada browser perangkat Anda sendiri. Data transaksi tidak disimpan di server cloud dan tidak dibaca oleh pihak ketiga.',
   },
   {
     question: 'Apakah Finora tetap bisa digunakan saat tidak ada internet?',
     answer:
-      'Ya. Setelah halaman aplikasi dimuat pertama kali, Finora dapat dipasang sebagai PWA dan tetap berfungsi penuh untuk mencatat transaksi, mengecek anggaran, hingga mengekspor berkas saat luring.',
+      'Ya. Setelah halaman aplikasi dimuat pertama kali, Finora dapat dipasang sebagai PWA dan tetap berfungsi penuh untuk mencatat transaksi, mengecek anggaran, memindai struk OCR lokal, hingga mengekspor berkas saat luring.',
   },
   {
-    question: 'Bagaimana cara memindahkan data dari ponsel ke laptop?',
+    question: 'Bagaimana cara menyinkronkan data antara ponsel dan laptop?',
     answer:
-      'Gunakan fitur Sync P2P di aplikasi untuk mentransfer data langsung antar perangkat melalui pemindaian QR Code (koneksi WebRTC terenkripsi tanpa penyimpanan cloud), atau unduh berkas cadangan dari menu Pengaturan lalu Backup & Restore.',
+      'Buka menu Live Sync di /app/sync, tekan "Jalankan Live Sync (Jadi Host)" di perangkat utama, lalu pindai QR 1 kali atau masukkan Kode Sesi di perangkat kedua. Setiap transaksi langsung tersinkron dua arah secara real-time dengan enkripsi End-to-End AES-256-GCM. Tersedia juga Transfer Manual Offline (QR 2 arah) serta Backup JSON.',
   },
   {
     question: 'Apa perbedaan Saldo Bersih dan Saldo Tersedia di Finora?',
@@ -205,8 +205,8 @@ export default function LandingPage() {
               },
               {
                 idx: '04',
-                title: 'Cadangan Portabel',
-                desc: 'Ekspor CSV dan JSON SHA-256 kapan saja.',
+                title: 'Live Sync & Cadangan',
+                desc: 'Sync real-time E2E HP-Laptop & ekspor JSON/CSV.',
               },
             ].map((spec) => (
               <div key={spec.idx} className="p-4 sm:p-5 space-y-1">

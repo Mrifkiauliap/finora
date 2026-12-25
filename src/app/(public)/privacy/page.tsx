@@ -90,9 +90,18 @@ export default function PrivacyPage() {
                 </span>
                 <span>
                   Penyimpanan browser terikat pada perangkat dan profil browser yang sedang dipakai.
-                  Untuk menyalin data antar ponsel dan laptop tanpa cloud, gunakan fitur{' '}
-                  <strong className="font-semibold text-[var(--text-primary)]">Sync P2P</strong>{' '}
-                  (koneksi langsung WebRTC terenkripsi) atau berkas{' '}
+                  Untuk menyinkronkan data antar ponsel dan laptop tanpa database cloud, gunakan{' '}
+                  <strong className="font-semibold text-[var(--text-primary)]">
+                    Live Sync Otomatis (WebRTC E2E)
+                  </strong>{' '}
+                  yang mengenkripsi setiap perubahan dengan AES-256-GCM langsung antar perangkat
+                  (layanan perantara WebRTC hanya dipakai sesaat saat menemukan perangkat menggunakan
+                  ID ter-hash dan tidak pernah menerima Kode Sesi maupun data transaksi Anda), atau
+                  gunakan{' '}
+                  <strong className="font-semibold text-[var(--text-primary)]">
+                    Transfer Manual Offline (QR 2 Arah)
+                  </strong>{' '}
+                  serta berkas{' '}
                   <strong className="font-semibold text-[var(--text-primary)]">
                     Backup &amp; Restore
                   </strong>
@@ -148,8 +157,9 @@ export default function PrivacyPage() {
               Pada perangkat yang digunakan bersama orang lain, Anda dapat mengaktifkan{' '}
               <strong className="font-semibold text-[var(--text-primary)]">Kunci PIN Lokal</strong>{' '}
               (4 sampai 6 digit dengan penguncian otomatis saat idle), menyamarkan seluruh nominal
-              saldo lewat tombol mata di bilah atas aplikasi, atau menghapus seluruh data secara
-              permanen kapan saja melalui menu{' '}
+              saldo lewat tombol mata di bilah atas aplikasi, menghapus riwayat transaksi saja tanpa
+              menghapus konfigurasi lainnya, atau menghapus seluruh data lokal secara permanen kapan
+              saja melalui menu{' '}
               <strong className="font-semibold text-[var(--text-primary)]">Pengaturan</strong>.
             </p>
           </div>

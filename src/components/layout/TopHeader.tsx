@@ -98,9 +98,11 @@ export function TopHeader({
           <Link
             href="/app/sync"
             title={
-              liveSync.status === 'connected' || liveSync.status === 'syncing'
+              liveSync.status === 'hosting'
+                ? `Host Live Sync Aktif (${liveSync.peerCount} perangkat tersambung)`
+                : liveSync.status === 'connected' || liveSync.status === 'syncing'
                 ? `Live Sync Aktif (${liveSync.peerCount} perangkat)`
-                : 'Live Sync terputus. Klik untuk cek.'
+                : 'Live Sync sedang menyambung ulang. Klik untuk cek.'
             }
             aria-label="Status Live Sync"
             className="hidden md:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
@@ -108,20 +110,28 @@ export function TopHeader({
             <span
               aria-hidden="true"
               className={
-                liveSync.status === 'connected' || liveSync.status === 'syncing'
+                liveSync.status === 'hosting' ||
+                liveSync.status === 'connected' ||
+                liveSync.status === 'syncing'
                   ? 'w-2 h-2 rounded-full bg-[var(--status-success)]'
-                  : liveSync.status === 'connecting'
+                  : liveSync.status === 'starting' ||
+                    liveSync.status === 'connecting' ||
+                    liveSync.status === 'reconnecting'
                   ? 'w-2 h-2 rounded-full bg-[var(--status-warning)]'
                   : 'w-2 h-2 rounded-full bg-[var(--status-danger)]'
               }
             />
             <span>
-              {liveSync.status === 'connected'
-                ? `Sync (${liveSync.peerCount})`
+              {liveSync.status === 'hosting'
+                ? `Host (${liveSync.peerCount})`
+                : liveSync.status === 'connected'
+                ? `Live Sync (${liveSync.peerCount})`
                 : liveSync.status === 'syncing'
                 ? 'Menyinkronkan...'
-                : liveSync.status === 'connecting'
-                ? 'Menghubungkan...'
+                : liveSync.status === 'starting' ||
+                  liveSync.status === 'connecting' ||
+                  liveSync.status === 'reconnecting'
+                ? 'Menyambungkan...'
                 : 'Sync Offline'}
             </span>
           </Link>

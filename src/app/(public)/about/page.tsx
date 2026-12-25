@@ -63,9 +63,9 @@ const PRODUCT_COMMITMENTS = [
   },
   {
     code: '04',
-    title: 'Portabilitas data penuh',
+    title: 'Portabilitas & Live Sync E2E',
     description:
-      'Anda bebas mengunduh cadangan JSON SHA-256 / AES-256-GCM, mengekspor CSV, atau menyinkronkan perangkat via P2P QR kapan saja.',
+      'Sinkronkan HP dan laptop secara real-time lewat Live Sync 1-klik terenkripsi AES-256-GCM, pindai struk OCR lokal, atau unduh cadangan JSON & CSV kapan saja.',
   },
   {
     code: '05',

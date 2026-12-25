@@ -311,12 +311,12 @@ export default function SyncPage() {
                 syncChannel === 'live' ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
               )}
             >
-              Live Sync Otomatis (Mini Server Lokal)
+              Live Sync Otomatis (1-Klik / Kode Sesi)
             </span>
-            <Badge tone={syncChannel === 'live' ? 'accent' : 'neutral'}>WebSocket</Badge>
+            <Badge tone={syncChannel === 'live' ? 'accent' : 'neutral'}>Real-Time</Badge>
           </div>
           <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
-            Jalankan mini server di laptop agar transaksi langsung tersinkron otomatis ke HP secara real-time.
+            Nyalakan langsung di HP atau laptop tanpa terminal agar perubahan langsung tersinkron dua arah.
           </p>
         </button>
 
@@ -339,12 +339,12 @@ export default function SyncPage() {
                 syncChannel === 'p2p' ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
               )}
             >
-              Transfer Sekali Pakai (QR WebRTC)
+              Transfer Manual Offline (QR 2 Arah)
             </span>
-            <Badge tone={syncChannel === 'p2p' ? 'accent' : 'neutral'}>P2P</Badge>
+            <Badge tone={syncChannel === 'p2p' ? 'accent' : 'neutral'}>Offline</Badge>
           </div>
           <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
-            Kirim seluruh snapshot data langsung antar perangkat tanpa perlu menyalakan mini server.
+            Kirim seluruh snapshot data sekali jalan antar perangkat tanpa server perantara sama sekali.
           </p>
         </button>
       </div>

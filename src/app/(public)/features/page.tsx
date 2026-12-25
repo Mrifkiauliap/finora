@@ -54,13 +54,13 @@ const FEATURE_GROUPS: readonly LedgerFeatureGroup[] = [
       {
         code: '01.2',
         routeHint: '/app/transactions · Ctrl+K',
-        title: 'Pencarian Global, Aksi Massal & Impor Mutasi CSV',
+        title: 'Pindai Struk OCR Lokal, Pencarian Global & Impor CSV',
         summary:
-          'Kelola ratusan baris transaksi secara cepat dari papan ketik maupun layar sentuh tanpa berpindah banyak halaman.',
+          'Catat belanja lebih cepat dengan pemindaian struk di perangkat sendiri dan kelola ratusan mutasi tanpa berpindah banyak halaman.',
         specs: [
+          'Pindai foto struk belanja atau screenshot transfer langsung di browser dengan model OCR lokal (ONNX) tanpa unggah ke server.',
           'Pintasan Ctrl+K (atau Cmd+K) mencari transaksi, akun, target tabungan, dan catatan utang seketika.',
-          'Aksi massal untuk menghapus, memindahkan akun, atau mengubah kategori banyak transaksi sekaligus.',
-          'Impor berkas CSV mutasi bank/e-wallet dengan deteksi pemisah otomatis dan pencegah duplikat.',
+          'Aksi massal serta impor berkas CSV mutasi bank/e-wallet dengan deteksi pemisah otomatis dan pencegah duplikat.',
         ],
       },
       {
@@ -132,25 +132,25 @@ const FEATURE_GROUPS: readonly LedgerFeatureGroup[] = [
       {
         code: '03.1',
         routeHint: '/app/settings',
-        title: 'Kunci PIN Lokal, Penyamaran Saldo & Integritas Data',
+        title: 'Kunci PIN Lokal, Penyamaran Saldo & Reset Selektif',
         summary:
-          'Perlindungan praktis saat membuka buku kas di ruang publik atau pada komputer yang dipakai bersama.',
+          'Perlindungan praktis di perangkat bersama serta kendali bersih untuk merawat database lokal Anda.',
         specs: [
-          'Kunci PIN lokal 4-6 digit dengan penguncian otomatis setelah aplikasi tidak disentuh (idle).',
-          'Tombol mata di bilah atas menyamarkan seluruh angka nominal menjadi tanda bintang dalam satu ketukan.',
+          'Kunci PIN lokal 4-6 digit dengan penguncian otomatis saat idle serta tombol penyamar saldo satu ketukan.',
+          'Hapus Transaksi Saja memungkinkan pembersihan riwayat transaksi tanpa menghapus akun, kategori, anggaran, target, tagihan berulang, maupun utang.',
           'Pemeriksa integritas database otomatis memverifikasi konsistensi referensi akun, kategori, target, dan utang.',
         ],
       },
       {
         code: '03.2',
-        routeHint: '/app/settings/backup · /app/sync',
-        title: 'Cadangan JSON AES-256-GCM & Sinkronisasi P2P',
+        routeHint: '/app/sync · /app/settings/backup',
+        title: 'Live Sync 1-Klik (E2E) & Cadangan JSON AES-256-GCM',
         summary:
-          'Pindahkan atau satukan buku kas antar ponsel dan laptop secara langsung tanpa menitipkan berkas ke server pihak ketiga.',
+          'Sinkronkan HP dan laptop secara real-time langsung dari browser tanpa terminal maupun database cloud.',
         specs: [
-          'Unduh cadangan JSON terverifikasi checksum SHA-256, dengan opsi enkripsi kata sandi AES-256-GCM (.enc.json).',
-          'Sync P2P menghubungkan browser ponsel dan laptop langsung lewat QR Code WebRTC terenkripsi.',
-          'Pratinjau isi cadangan sebelum memilih mode Gabungkan (Merge) atau Ganti Seluruhnya (Replace All).',
+          'Live Sync 1-Klik (Mode Host & Gabung) menghubungkan HP dan laptop lewat Kode Sesi atau 1x pindai QR dengan enkripsi End-to-End AES-256-GCM dan auto-reconnect.',
+          'Transfer Manual Offline (QR 2 arah) tetap tersedia untuk pemindahan data tanpa server perantara sama sekali.',
+          'Unduh cadangan JSON terverifikasi checksum SHA-256 dengan opsi enkripsi kata sandi AES-256-GCM (.enc.json) serta pratinjau Merge/Replace.',
         ],
       },
       {

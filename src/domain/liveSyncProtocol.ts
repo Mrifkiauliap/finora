@@ -39,32 +39,47 @@ export interface SyncTableRecordsMap {
   debtPayments: DebtPaymentRecord;
 }
 
+export type SyncSnapshotMap = Partial<{
+  [K in SyncableTableName]: SyncTableRecordsMap[K][];
+}>;
+
 export interface SyncDeltaPayload {
-  upserts: Partial<{ [K in SyncableTableName]: SyncTableRecordsMap[K][] }>;
+  upserts: SyncSnapshotMap;
   deletes: Partial<Record<SyncableTableName, string[]>>;
 }
 
+export type LiveSyncRole = 'host' | 'client';
+
 export type LiveSyncStatus =
-  | 'disconnected'
+  | 'off'
+  | 'starting'
+  | 'hosting'
   | 'connecting'
   | 'connected'
   | 'syncing'
+  | 'reconnecting'
   | 'error';
 
-export interface LiveSyncConfig {
-  serverUrl: string;
-  token: string;
-  enabled: boolean;
+export interface ConnectedPeerInfo {
+  peerId: string;
   deviceId: string;
   deviceName: string;
-  lastServerSeq: number;
+  connectedAt: string;
+}
+
+export interface LiveSyncConfig {
+  enabled: boolean;
+  role: LiveSyncRole;
+  roomCode: string;
+  deviceId: string;
+  deviceName: string;
   lastSyncedAt: string | null;
 }
 
-export interface LiveSyncOutboxItem {
-  id: string;
-  createdAt: string;
-  delta: SyncDeltaPayload;
+export interface EncryptedEnvelope {
+  v: 1;
+  iv: string;
+  ct: string;
 }
 
 export type LiveSyncWireMessage =
@@ -72,96 +87,87 @@ export type LiveSyncWireMessage =
       type: 'sync:hello';
       deviceId: string;
       deviceName: string;
-      lastSeq: number;
     }
   | {
       type: 'sync:welcome';
-      seq: number;
-      peerCount: number;
-      snapshot?: Partial<{ [K in SyncableTableName]: SyncTableRecordsMap[K][] }>;
-      tombstones?: Partial<Record<SyncableTableName, Array<{ id: string; deletedAt: string }>>>;
+      hostDeviceId: string;
+      hostDeviceName: string;
+      peers: ConnectedPeerInfo[];
+      snapshot: SyncSnapshotMap;
     }
   | {
       type: 'sync:delta';
-      clientMsgId: string;
-      deviceId: string;
-      sentAt: string;
-      delta: SyncDeltaPayload;
-    }
-  | {
-      type: 'sync:delta_broadcast';
-      seq: number;
+      msgId: string;
       originDeviceId: string;
       sentAt: string;
       delta: SyncDeltaPayload;
     }
   | {
-      type: 'sync:snapshot_push';
-      clientMsgId: string;
-      deviceId: string;
-      sentAt: string;
-      snapshot: Partial<{ [K in SyncableTableName]: SyncTableRecordsMap[K][] }>;
-    }
-  | {
-      type: 'sync:snapshot_broadcast';
-      seq: number;
+      type: 'sync:snapshot';
+      msgId: string;
       originDeviceId: string;
       sentAt: string;
-      snapshot: Partial<{ [K in SyncableTableName]: SyncTableRecordsMap[K][] }>;
-    }
-  | {
-      type: 'sync:ack';
-      clientMsgId: string;
-      seq: number;
+      snapshot: SyncSnapshotMap;
     }
   | {
       type: 'sync:peers';
-      peerCount: number;
+      peers: ConnectedPeerInfo[];
     }
   | {
-      type: 'sync:error';
-      message: string;
+      type: 'sync:ack';
+      msgId: string;
     };
 
-export function normalizeWebSocketUrl(raw: string): string {
+// Unambiguous uppercase alphanumeric set (excludes 0, O, 1, I)
+const ROOM_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+export function generateRoomCode(): string {
+  const bytes = new Uint8Array(8);
+  if (typeof globalThis.crypto !== 'undefined' && globalThis.crypto.getRandomValues) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  let raw = '';
+  for (let i = 0; i < 8; i++) {
+    raw += ROOM_CODE_ALPHABET[(bytes[i] ?? 0) % ROOM_CODE_ALPHABET.length];
+  }
+  return `${raw.slice(0, 4)}-${raw.slice(4)}`;
+}
+
+export function normalizeRoomCode(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
-  if (trimmed.startsWith('ws://') || trimmed.startsWith('wss://')) {
-    return trimmed;
+  const withoutScheme = trimmed.replace(/^finora-room:\/\//i, '').split(/[?#]/)[0] ?? '';
+  const cleaned = withoutScheme.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (cleaned.length < 6 || cleaned.length > 16) return '';
+  if (cleaned.length === 8) {
+    return `${cleaned.slice(0, 4)}-${cleaned.slice(4)}`;
   }
-  if (trimmed.startsWith('http://')) {
-    return `ws://${trimmed.slice('http://'.length)}`;
-  }
-  if (trimmed.startsWith('https://')) {
-    return `wss://${trimmed.slice('https://'.length)}`;
-  }
-  return `ws://${trimmed}`;
+  return cleaned;
 }
 
-export function parsePairingUri(raw: string): { serverUrl: string; token: string } | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-
-  try {
-    // Support both finora-sync://ws://192.168.1.10:4567?token=abc and ws://192.168.1.10:4567?token=abc
-    const normalized = trimmed.startsWith('finora-sync://')
-      ? trimmed.slice('finora-sync://'.length)
-      : trimmed;
-    const url = new URL(normalizeWebSocketUrl(normalized));
-    const token = url.searchParams.get('token') ?? '';
-    url.searchParams.delete('token');
-    const cleanUrl = url.toString().replace(/\/$/, '');
-    if (!token) return null;
-    return { serverUrl: cleanUrl, token };
-  } catch {
-    return null;
-  }
+export function isValidRoomCode(raw: string): boolean {
+  return normalizeRoomCode(raw).length >= 6;
 }
 
-export function buildWebSocketConnectUrl(serverUrl: string, token: string): string {
-  const url = new URL(normalizeWebSocketUrl(serverUrl));
-  url.searchParams.set('token', token.trim());
-  return url.toString();
+export function buildRoomPairingUri(roomCode: string): string {
+  const normalized = normalizeRoomCode(roomCode);
+  return normalized ? `finora-room://${normalized}` : '';
+}
+
+export function isEncryptedEnvelope(value: unknown): value is EncryptedEnvelope {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    candidate.v === 1 &&
+    typeof candidate.iv === 'string' &&
+    candidate.iv.length > 0 &&
+    typeof candidate.ct === 'string' &&
+    candidate.ct.length > 0
+  );
 }
 
 export function isDeltaEmpty(delta: SyncDeltaPayload): boolean {

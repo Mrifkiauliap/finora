@@ -1,111 +1,180 @@
 import { db, type FinoraDatabase } from '@/db/database';
 import {
-  buildWebSocketConnectUrl,
+  SYNCABLE_TABLES,
+  generateRoomCode,
   getRecordTimestamp,
   isDeltaEmpty,
+  isValidRoomCode,
   mergeDeltaIntoOutbox,
-  SYNCABLE_TABLES,
+  normalizeRoomCode,
+  type ConnectedPeerInfo,
   type LiveSyncConfig,
+  type LiveSyncRole,
   type LiveSyncStatus,
   type LiveSyncWireMessage,
-  type SyncableTableName,
   type SyncDeltaPayload,
-  type SyncTableRecordsMap,
+  type SyncSnapshotMap,
 } from '@/domain/liveSyncProtocol';
+import {
+  decryptWireMessage,
+  deriveHostPeerId,
+  deriveRoomAesKey,
+  encryptWireMessage,
+} from '@/lib/liveSyncCrypto';
 
-const CONFIG_STORAGE_KEY = 'finora_live_sync_config_v1';
-const OUTBOX_STORAGE_KEY = 'finora_live_sync_outbox_v1';
+const CONFIG_STORAGE_KEY = 'finora_live_sync_v2_config';
+const OUTBOX_STORAGE_KEY = 'finora_live_sync_v2_outbox';
+
+const RTC_ICE_SERVERS: RTCIceServer[] = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+];
+
+export interface SyncDataConnectionLike {
+  readonly peer: string;
+  readonly open: boolean;
+  send(data: unknown): void;
+  close(): void;
+  on(event: 'open', cb: () => void): void;
+  on(event: 'data', cb: (data: unknown) => void): void;
+  on(event: 'close', cb: () => void): void;
+  on(event: 'error', cb: (err: unknown) => void): void;
+}
+
+export interface SyncPeerLike {
+  readonly id: string;
+  readonly destroyed: boolean;
+  readonly disconnected: boolean;
+  connect(
+    peerId: string,
+    options?: { reliable?: boolean; serialization?: string }
+  ): SyncDataConnectionLike;
+  reconnect(): void;
+  destroy(): void;
+  on(event: 'open', cb: (id: string) => void): void;
+  on(event: 'connection', cb: (conn: SyncDataConnectionLike) => void): void;
+  on(event: 'disconnected', cb: () => void): void;
+  on(event: 'close', cb: () => void): void;
+  on(event: 'error', cb: (err: { type?: string; message?: string }) => void): void;
+}
+
+export type SyncPeerFactory = (id?: string) => Promise<SyncPeerLike>;
+
+async function defaultPeerFactory(id?: string): Promise<SyncPeerLike> {
+  const peerModule = await import('peerjs');
+  const PeerCtor = peerModule.default ?? peerModule.Peer;
+  const options = {
+    debug: 0,
+    config: {
+      iceServers: RTC_ICE_SERVERS,
+    },
+  };
+  const instance = id ? new PeerCtor(id, options) : new PeerCtor(options);
+  return instance as unknown as SyncPeerLike;
+}
 
 export interface LiveSyncStateSnapshot {
   config: LiveSyncConfig;
   status: LiveSyncStatus;
+  connectedPeers: ConnectedPeerInfo[];
   peerCount: number;
   pendingOutboxCount: number;
   lastError: string | null;
 }
 
-function generateId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
+function generateId(prefix: string): string {
+  if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.randomUUID === 'function') {
+    return `${prefix}-${globalThis.crypto.randomUUID().slice(0, 12)}`;
   }
-  return `dev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function detectDefaultDeviceName(): string {
+function inferDefaultDeviceName(): string {
   if (typeof navigator === 'undefined') return 'Perangkat Finora';
   const ua = navigator.userAgent || '';
-  if (/Android|iPhone|iPad|iPod/i.test(ua)) return 'Ponsel Finora';
-  return 'Laptop Finora';
+  if (/Android/i.test(ua)) return 'HP Android';
+  if (/iPhone/i.test(ua)) return 'iPhone';
+  if (/iPad/i.test(ua)) return 'iPad';
+  if (/Macintosh|Mac OS/i.test(ua)) return 'Mac / Laptop';
+  if (/Windows/i.test(ua)) return 'Laptop Windows';
+  if (/Linux/i.test(ua)) return 'Laptop Linux';
+  return 'Perangkat Finora';
 }
 
-export function getDefaultLiveSyncConfig(): LiveSyncConfig {
+function getDefaultLiveSyncConfig(): LiveSyncConfig {
   return {
-    serverUrl: '',
-    token: '',
     enabled: false,
-    deviceId: generateId(),
-    deviceName: detectDefaultDeviceName(),
-    lastServerSeq: 0,
+    role: 'host',
+    roomCode: generateRoomCode(),
+    deviceId: generateId('dev'),
+    deviceName: inferDefaultDeviceName(),
     lastSyncedAt: null,
   };
 }
 
-export function loadLiveSyncConfig(): LiveSyncConfig {
-  if (typeof window === 'undefined') return getDefaultLiveSyncConfig();
+function loadLiveSyncConfig(storage?: Storage): LiveSyncConfig {
+  const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
+  if (!store) return getDefaultLiveSyncConfig();
   try {
-    const raw = window.localStorage.getItem(CONFIG_STORAGE_KEY);
+    const raw = store.getItem(CONFIG_STORAGE_KEY);
     if (!raw) {
-      const fresh = getDefaultLiveSyncConfig();
-      window.localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(fresh));
-      return fresh;
+      const defaults = getDefaultLiveSyncConfig();
+      store.setItem(CONFIG_STORAGE_KEY, JSON.stringify(defaults));
+      return defaults;
     }
     const parsed = JSON.parse(raw) as Partial<LiveSyncConfig>;
+    const normalizedRoom = normalizeRoomCode(parsed.roomCode ?? '') || generateRoomCode();
     return {
-      ...getDefaultLiveSyncConfig(),
-      ...parsed,
-      deviceId: parsed.deviceId || generateId(),
-      deviceName: parsed.deviceName || detectDefaultDeviceName(),
-      lastServerSeq: typeof parsed.lastServerSeq === 'number' ? parsed.lastServerSeq : 0,
+      enabled: Boolean(parsed.enabled),
+      role: parsed.role === 'client' ? 'client' : 'host',
+      roomCode: normalizedRoom,
+      deviceId: parsed.deviceId || generateId('dev'),
+      deviceName: parsed.deviceName?.trim() || inferDefaultDeviceName(),
+      lastSyncedAt: parsed.lastSyncedAt ?? null,
     };
   } catch {
     return getDefaultLiveSyncConfig();
   }
 }
 
-export function saveLiveSyncConfig(config: LiveSyncConfig): void {
-  if (typeof window === 'undefined') return;
+function saveLiveSyncConfig(config: LiveSyncConfig, storage?: Storage): void {
+  const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
+  if (!store) return;
   try {
-    window.localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(config));
+    store.setItem(CONFIG_STORAGE_KEY, JSON.stringify(config));
   } catch {
-    // Ignore storage quota / privacy errors
+    // ignore quota errors
   }
 }
 
-function loadOutboxDelta(): SyncDeltaPayload {
-  if (typeof window === 'undefined') return { upserts: {}, deletes: {} };
+function loadOutboxDelta(storage?: Storage): SyncDeltaPayload {
+  const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
+  if (!store) return { upserts: {}, deletes: {} };
   try {
-    const raw = window.localStorage.getItem(OUTBOX_STORAGE_KEY);
+    const raw = store.getItem(OUTBOX_STORAGE_KEY);
     if (!raw) return { upserts: {}, deletes: {} };
-    const parsed = JSON.parse(raw) as SyncDeltaPayload;
+    const parsed = JSON.parse(raw) as Partial<SyncDeltaPayload>;
     return {
-      upserts: parsed?.upserts ?? {},
-      deletes: parsed?.deletes ?? {},
+      upserts: parsed.upserts ?? {},
+      deletes: parsed.deletes ?? {},
     };
   } catch {
     return { upserts: {}, deletes: {} };
   }
 }
 
-function saveOutboxDelta(delta: SyncDeltaPayload): void {
-  if (typeof window === 'undefined') return;
+function saveOutboxDelta(delta: SyncDeltaPayload, storage?: Storage): void {
+  const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
+  if (!store) return;
   try {
     if (isDeltaEmpty(delta)) {
-      window.localStorage.removeItem(OUTBOX_STORAGE_KEY);
+      store.removeItem(OUTBOX_STORAGE_KEY);
     } else {
-      window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(delta));
+      store.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(delta));
     }
   } catch {
-    // Ignore storage errors
+    // ignore quota errors
   }
 }
 
@@ -120,20 +189,12 @@ function countOutboxItems(delta: SyncDeltaPayload): number {
 
 export async function collectFullSnapshotFromDb(
   database: FinoraDatabase = db
-): Promise<Partial<{ [K in SyncableTableName]: SyncTableRecordsMap[K][] }>> {
-  const entries = await Promise.all(
-    SYNCABLE_TABLES.map(async (table) => {
-      const rows = await database.table(table).toArray();
-      return [table, rows] as const;
-    })
-  );
-  const snapshot: Partial<{ [K in SyncableTableName]: SyncTableRecordsMap[K][] }> = {};
-  for (const [table, rows] of entries) {
-    if (rows.length > 0) {
-      (snapshot as Record<string, unknown[]>)[table] = rows;
-    }
+): Promise<SyncSnapshotMap> {
+  const snapshot: Record<string, unknown[]> = {};
+  for (const tableName of SYNCABLE_TABLES) {
+    snapshot[tableName] = await database.table(tableName).toArray();
   }
-  return snapshot;
+  return snapshot as SyncSnapshotMap;
 }
 
 export async function applyRemoteDeltaToDb(
@@ -174,8 +235,7 @@ export async function applyRemoteDeltaToDb(
 }
 
 export async function applyRemoteSnapshotToDb(
-  snapshot: Partial<{ [K in SyncableTableName]: SyncTableRecordsMap[K][] }>,
-  tombstones?: Partial<Record<SyncableTableName, Array<{ id: string; deletedAt: string }>>>,
+  snapshot: SyncSnapshotMap,
   database: FinoraDatabase = db
 ): Promise<void> {
   const tables = SYNCABLE_TABLES.map((name) => database.table(name));
@@ -183,60 +243,72 @@ export async function applyRemoteSnapshotToDb(
     for (const tableName of SYNCABLE_TABLES) {
       const tbl = database.table(tableName);
       const incomingRows = snapshot[tableName] ?? [];
-      if (incomingRows.length > 0) {
-        const existingRows = await tbl.bulkGet(incomingRows.map((r) => r.id));
-        const toPut: unknown[] = [];
-        for (let i = 0; i < incomingRows.length; i++) {
-          const incoming = incomingRows[i];
-          if (!incoming) continue;
-          const existing = existingRows[i] as
-            | { updatedAt?: string; createdAt?: string }
-            | undefined;
-          if (!existing || getRecordTimestamp(existing) <= getRecordTimestamp(incoming)) {
-            toPut.push(incoming);
-          }
-        }
-        if (toPut.length > 0) {
-          await tbl.bulkPut(toPut);
+      if (incomingRows.length === 0) continue;
+
+      const existingRows = await tbl.bulkGet(incomingRows.map((r) => r.id));
+      const toPut: unknown[] = [];
+      for (let i = 0; i < incomingRows.length; i++) {
+        const incoming = incomingRows[i];
+        if (!incoming) continue;
+        const existing = existingRows[i] as
+          | { updatedAt?: string; createdAt?: string }
+          | undefined;
+        if (!existing || getRecordTimestamp(existing) <= getRecordTimestamp(incoming)) {
+          toPut.push(incoming);
         }
       }
-
-      const tableTombs = tombstones?.[tableName] ?? [];
-      if (tableTombs.length > 0) {
-        const existingForTomb = await tbl.bulkGet(tableTombs.map((t) => t.id));
-        const toDelete: string[] = [];
-        for (let i = 0; i < tableTombs.length; i++) {
-          const tomb = tableTombs[i];
-          if (!tomb) continue;
-          const existing = existingForTomb[i] as
-            | { updatedAt?: string; createdAt?: string }
-            | undefined;
-          if (existing && getRecordTimestamp(existing) <= tomb.deletedAt) {
-            toDelete.push(tomb.id);
-          }
-        }
-        if (toDelete.length > 0) {
-          await tbl.bulkDelete(toDelete);
-        }
+      if (toPut.length > 0) {
+        await tbl.bulkPut(toPut);
       }
     }
   });
 }
 
-class LiveSyncManager {
+interface HostClientEntry {
+  conn: SyncDataConnectionLike;
+  info: ConnectedPeerInfo;
+}
+
+export interface LiveSyncManagerOptions {
+  database?: FinoraDatabase;
+  peerFactory?: SyncPeerFactory;
+  storage?: Storage;
+  debounceMs?: number;
+}
+
+export class LiveSyncManager {
+  private readonly database: FinoraDatabase;
+  private readonly peerFactory: SyncPeerFactory;
+  private readonly storage?: Storage;
+  private readonly debounceMs: number;
+
   private config: LiveSyncConfig = getDefaultLiveSyncConfig();
-  private status: LiveSyncStatus = 'disconnected';
-  private peerCount = 0;
+  private status: LiveSyncStatus = 'off';
+  private connectedPeers: ConnectedPeerInfo[] = [];
   private lastError: string | null = null;
   private outbox: SyncDeltaPayload = { upserts: {}, deletes: {} };
-  private ws: WebSocket | null = null;
-  private reconnectTimer: number | null = null;
-  private flushTimer: number | null = null;
+
+  private peer: SyncPeerLike | null = null;
+  private hostClients = new Map<string, HostClientEntry>();
+  private clientConn: SyncDataConnectionLike | null = null;
+  private roomAesKey: CryptoKey | null = null;
+  private sessionSeq = 0;
+
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempt = 0;
   private hooksInstalled = false;
   private applyingRemote = false;
   private initialized = false;
   private listeners = new Set<(snapshot: LiveSyncStateSnapshot) => void>();
+  private unbindWindowListeners: (() => void) | null = null;
+
+  constructor(options: LiveSyncManagerOptions = {}) {
+    this.database = options.database ?? db;
+    this.peerFactory = options.peerFactory ?? defaultPeerFactory;
+    this.storage = options.storage;
+    this.debounceMs = options.debounceMs ?? 200;
+  }
 
   private emit() {
     const snap = this.getSnapshot();
@@ -249,7 +321,8 @@ class LiveSyncManager {
     return {
       config: { ...this.config },
       status: this.status,
-      peerCount: this.peerCount,
+      connectedPeers: [...this.connectedPeers],
+      peerCount: this.connectedPeers.length,
       pendingOutboxCount: countOutboxItems(this.outbox),
       lastError: this.lastError,
     };
@@ -264,16 +337,58 @@ class LiveSyncManager {
   }
 
   public init() {
-    if (this.initialized || typeof window === 'undefined') return;
+    if (this.initialized) return;
     this.initialized = true;
-    this.config = loadLiveSyncConfig();
-    this.outbox = loadOutboxDelta();
+    this.config = loadLiveSyncConfig(this.storage);
+    this.outbox = loadOutboxDelta(this.storage);
     this.installDbHooks();
+    this.installWindowListeners();
     this.emit();
 
-    if (this.config.enabled && this.config.serverUrl && this.config.token) {
-      this.connect();
+    if (this.config.enabled && isValidRoomCode(this.config.roomCode)) {
+      if (this.config.role === 'host') {
+        void this.startHost({
+          roomCode: this.config.roomCode,
+          deviceName: this.config.deviceName,
+        });
+      } else {
+        void this.joinHost({
+          roomCode: this.config.roomCode,
+          deviceName: this.config.deviceName,
+        });
+      }
     }
+  }
+
+  private installWindowListeners() {
+    if (typeof window === 'undefined' || this.unbindWindowListeners) return;
+    const handleOnlineOrVisible = () => {
+      if (!this.config.enabled) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (this.config.role === 'client') {
+        if (!this.clientConn || !this.clientConn.open) {
+          this.reconnectAttempt = 0;
+          void this.openClientSession(this.sessionSeq);
+        }
+      } else if (this.config.role === 'host') {
+        if (!this.peer || this.peer.destroyed) {
+          void this.openHostSession(this.sessionSeq);
+        } else if (this.peer.disconnected) {
+          try {
+            this.peer.reconnect();
+          } catch {
+            void this.openHostSession(this.sessionSeq);
+          }
+        }
+      }
+    };
+
+    window.addEventListener('online', handleOnlineOrVisible);
+    document.addEventListener('visibilitychange', handleOnlineOrVisible);
+    this.unbindWindowListeners = () => {
+      window.removeEventListener('online', handleOnlineOrVisible);
+      document.removeEventListener('visibilitychange', handleOnlineOrVisible);
+    };
   }
 
   private installDbHooks() {
@@ -281,11 +396,11 @@ class LiveSyncManager {
     this.hooksInstalled = true;
 
     for (const tableName of SYNCABLE_TABLES) {
-      const tbl = db.table(tableName);
+      const tbl = this.database.table(tableName);
 
       tbl.hook('creating', (_primKey, obj) => {
         if (this.applyingRemote) return;
-        if (!this.config.enabled && !this.ws) return;
+        if (!this.config.enabled) return;
         const delta: SyncDeltaPayload = {
           upserts: { [tableName]: [obj] },
           deletes: {},
@@ -295,7 +410,7 @@ class LiveSyncManager {
 
       tbl.hook('updating', (modifications, _primKey, obj) => {
         if (this.applyingRemote) return;
-        if (!this.config.enabled && !this.ws) return;
+        if (!this.config.enabled) return;
         const updated = { ...obj, ...modifications };
         const delta: SyncDeltaPayload = {
           upserts: { [tableName]: [updated] },
@@ -306,7 +421,7 @@ class LiveSyncManager {
 
       tbl.hook('deleting', (primKey) => {
         if (this.applyingRemote) return;
-        if (!this.config.enabled && !this.ws) return;
+        if (!this.config.enabled) return;
         const id = String(primKey);
         const delta: SyncDeltaPayload = {
           upserts: {},
@@ -318,312 +433,666 @@ class LiveSyncManager {
   }
 
   private enqueueLocalDelta(delta: SyncDeltaPayload) {
+    // Host with 0 connected clients doesn't need to hoard deltas because new joiners receive a full snapshot
+    if (this.config.role === 'host' && this.hostClients.size === 0) {
+      return;
+    }
+
     this.outbox = mergeDeltaIntoOutbox(this.outbox, delta);
-    saveOutboxDelta(this.outbox);
+    saveOutboxDelta(this.outbox, this.storage);
     this.emit();
 
     if (this.flushTimer !== null) {
-      window.clearTimeout(this.flushTimer);
+      clearTimeout(this.flushTimer);
     }
-    this.flushTimer = window.setTimeout(() => {
+    this.flushTimer = setTimeout(() => {
       this.flushTimer = null;
-      this.flushOutbox();
-    }, 220);
+      void this.flushOutbox();
+    }, this.debounceMs);
   }
 
-  public updateConfig(patch: Partial<LiveSyncConfig>) {
-    this.config = {
-      ...this.config,
-      ...patch,
-    };
-    saveLiveSyncConfig(this.config);
+  public updateDeviceName(deviceName: string) {
+    const trimmed = deviceName.trim();
+    if (!trimmed) return;
+    this.config = { ...this.config, deviceName: trimmed };
+    saveLiveSyncConfig(this.config, this.storage);
     this.emit();
   }
 
-  public connect(explicitConfig?: { serverUrl: string; token: string; deviceName?: string }) {
-    if (typeof window === 'undefined') return;
-    if (explicitConfig) {
-      this.config = {
-        ...this.config,
-        serverUrl: explicitConfig.serverUrl.trim(),
-        token: explicitConfig.token.trim(),
-        deviceName: explicitConfig.deviceName?.trim() || this.config.deviceName,
-        enabled: true,
-      };
-      saveLiveSyncConfig(this.config);
-    } else {
-      this.config = { ...this.config, enabled: true };
-      saveLiveSyncConfig(this.config);
+  public regenerateRoomCode(): string {
+    const nextCode = generateRoomCode();
+    this.config = { ...this.config, roomCode: nextCode };
+    saveLiveSyncConfig(this.config, this.storage);
+    this.emit();
+    if (this.config.enabled && this.config.role === 'host') {
+      void this.startHost({ roomCode: nextCode, deviceName: this.config.deviceName });
     }
+    return nextCode;
+  }
 
-    if (!this.config.serverUrl || !this.config.token) {
-      this.status = 'error';
-      this.lastError = 'Alamat WebSocket server dan Token wajib diisi.';
-      this.emit();
-      return;
-    }
+  public async startHost(options?: { roomCode?: string; deviceName?: string }): Promise<void> {
+    this.installDbHooks();
+    const roomCode = normalizeRoomCode(options?.roomCode || this.config.roomCode) || generateRoomCode();
+    const deviceName = options?.deviceName?.trim() || this.config.deviceName;
 
-    this.clearReconnectTimer();
-    this.closeSocketOnly();
+    this.sessionSeq += 1;
+    const seq = this.sessionSeq;
 
-    let connectUrl: string;
+    this.clearTimers();
+    this.teardownPeerOnly();
+
+    this.config = {
+      ...this.config,
+      enabled: true,
+      role: 'host',
+      roomCode,
+      deviceName,
+    };
+    saveLiveSyncConfig(this.config, this.storage);
+
+    // Clear stale client outbox when switching to Host
+    this.outbox = { upserts: {}, deletes: {} };
+    saveOutboxDelta(this.outbox, this.storage);
+
+    this.status = 'starting';
+    this.lastError = null;
+    this.connectedPeers = [];
+    this.reconnectAttempt = 0;
+    this.emit();
+
+    await this.openHostSession(seq);
+  }
+
+  private async openHostSession(seq: number): Promise<void> {
+    if (seq !== this.sessionSeq || !this.config.enabled || this.config.role !== 'host') return;
+
     try {
-      connectUrl = buildWebSocketConnectUrl(this.config.serverUrl, this.config.token);
-    } catch {
+      const [hostPeerId, aesKey] = await Promise.all([
+        deriveHostPeerId(this.config.roomCode),
+        deriveRoomAesKey(this.config.roomCode),
+      ]);
+      if (seq !== this.sessionSeq) return;
+      this.roomAesKey = aesKey;
+
+      this.teardownPeerOnly();
+      const peer = await this.peerFactory(hostPeerId);
+      if (seq !== this.sessionSeq) {
+        peer.destroy();
+        return;
+      }
+      this.peer = peer;
+
+      peer.on('open', () => {
+        if (seq !== this.sessionSeq || this.peer !== peer) return;
+        this.reconnectAttempt = 0;
+        this.status = 'hosting';
+        this.lastError = null;
+        this.emit();
+      });
+
+      peer.on('connection', (conn) => {
+        if (seq !== this.sessionSeq || this.peer !== peer) {
+          conn.close();
+          return;
+        }
+        this.attachHostConnection(conn, seq);
+      });
+
+      peer.on('disconnected', () => {
+        if (seq !== this.sessionSeq || this.peer !== peer) return;
+        if (!this.config.enabled) return;
+        this.status = 'reconnecting';
+        this.emit();
+        this.scheduleReconnect(seq);
+      });
+
+      peer.on('error', (err) => {
+        if (seq !== this.sessionSeq || this.peer !== peer) return;
+        const errType = err?.type ?? '';
+        if (errType === 'unavailable-id') {
+          this.status = 'reconnecting';
+          this.lastError = 'Sesi sebelumnya sedang ditutup, mencoba mengaktifkan ulang Host...';
+          this.emit();
+          this.scheduleReconnect(seq);
+          return;
+        }
+        if (errType === 'network' || errType === 'server-error' || errType === 'socket-error') {
+          this.status = 'reconnecting';
+          this.lastError = 'Koneksi internet ke signaling terputus. Mencoba menyambung ulang...';
+          this.emit();
+          this.scheduleReconnect(seq);
+          return;
+        }
+        this.status = 'error';
+        this.lastError = err?.message || 'Gagal menjalankan Host Live Sync.';
+        this.emit();
+      });
+    } catch (error) {
+      if (seq !== this.sessionSeq) return;
       this.status = 'error';
-      this.lastError = 'Format alamat WebSocket server tidak valid.';
+      this.lastError =
+        error instanceof Error ? error.message : 'Gagal memulai Host Live Sync.';
+      this.emit();
+    }
+  }
+
+  private attachHostConnection(conn: SyncDataConnectionLike, seq: number) {
+    let authenticated = false;
+
+    const cleanupPeer = () => {
+      if (this.hostClients.has(conn.peer)) {
+        this.hostClients.delete(conn.peer);
+        this.syncHostPeersList();
+        void this.broadcastPeersFromHost();
+      }
+    };
+
+    conn.on('data', (raw) => {
+      if (seq !== this.sessionSeq || !this.roomAesKey) return;
+      void (async () => {
+        if (!this.roomAesKey) return;
+        const msg = await decryptWireMessage(raw, this.roomAesKey);
+        if (!msg) {
+          // Reject tampered or wrong-room messages immediately
+          conn.close();
+          return;
+        }
+
+        if (msg.type === 'sync:hello') {
+          authenticated = true;
+          const peerInfo: ConnectedPeerInfo = {
+            peerId: conn.peer,
+            deviceId: msg.deviceId,
+            deviceName: msg.deviceName || 'Perangkat Terhubung',
+            connectedAt: new Date().toISOString(),
+          };
+          this.hostClients.set(conn.peer, { conn, info: peerInfo });
+          this.syncHostPeersList();
+
+          this.status = 'syncing';
+          this.emit();
+
+          const snapshot = await collectFullSnapshotFromDb(this.database);
+          await this.sendEncrypted(conn, {
+            type: 'sync:welcome',
+            hostDeviceId: this.config.deviceId,
+            hostDeviceName: this.config.deviceName,
+            peers: this.connectedPeers,
+            snapshot,
+          });
+
+          this.config.lastSyncedAt = new Date().toISOString();
+          saveLiveSyncConfig(this.config, this.storage);
+          this.status = 'hosting';
+          this.emit();
+
+          await this.broadcastPeersFromHost(conn.peer);
+          return;
+        }
+
+        if (!authenticated) {
+          conn.close();
+          return;
+        }
+
+        if (msg.type === 'sync:delta') {
+          this.status = 'syncing';
+          this.emit();
+          this.applyingRemote = true;
+          try {
+            await applyRemoteDeltaToDb(msg.delta, this.database);
+          } finally {
+            this.applyingRemote = false;
+          }
+          this.config.lastSyncedAt = new Date().toISOString();
+          saveLiveSyncConfig(this.config, this.storage);
+          this.status = 'hosting';
+          this.emit();
+
+          await this.sendEncrypted(conn, { type: 'sync:ack', msgId: msg.msgId });
+          await this.broadcastEncryptedFromHost(msg, conn.peer);
+          return;
+        }
+
+        if (msg.type === 'sync:snapshot') {
+          this.status = 'syncing';
+          this.emit();
+          this.applyingRemote = true;
+          try {
+            await applyRemoteSnapshotToDb(msg.snapshot, this.database);
+          } finally {
+            this.applyingRemote = false;
+          }
+          this.config.lastSyncedAt = new Date().toISOString();
+          saveLiveSyncConfig(this.config, this.storage);
+          this.status = 'hosting';
+          this.emit();
+
+          await this.sendEncrypted(conn, { type: 'sync:ack', msgId: msg.msgId });
+          await this.broadcastEncryptedFromHost(msg, conn.peer);
+        }
+      })();
+    });
+
+    conn.on('close', cleanupPeer);
+    conn.on('error', cleanupPeer);
+  }
+
+  private syncHostPeersList() {
+    this.connectedPeers = Array.from(this.hostClients.values()).map((entry) => entry.info);
+    this.emit();
+  }
+
+  private async broadcastPeersFromHost(excludePeerId?: string) {
+    await this.broadcastEncryptedFromHost(
+      {
+        type: 'sync:peers',
+        peers: this.connectedPeers,
+      },
+      excludePeerId
+    );
+  }
+
+  private async broadcastEncryptedFromHost(
+    msg: LiveSyncWireMessage,
+    excludePeerId?: string
+  ): Promise<void> {
+    if (!this.roomAesKey) return;
+    const envelope = await encryptWireMessage(msg, this.roomAesKey);
+    for (const [peerId, entry] of this.hostClients.entries()) {
+      if (peerId === excludePeerId || !entry.conn.open) continue;
+      try {
+        entry.conn.send(envelope);
+      } catch {
+        // ignore broken peer; close event cleans it up
+      }
+    }
+  }
+
+  public async joinHost(options: { roomCode: string; deviceName?: string }): Promise<void> {
+    this.installDbHooks();
+    const roomCode = normalizeRoomCode(options.roomCode);
+    if (!isValidRoomCode(roomCode)) {
+      this.status = 'error';
+      this.lastError = 'Kode sesi tidak valid. Masukkan kode 8 karakter dari Host (contoh: K7M9-P4X2).';
       this.emit();
       return;
     }
+
+    const deviceName = options.deviceName?.trim() || this.config.deviceName;
+    this.sessionSeq += 1;
+    const seq = this.sessionSeq;
+
+    this.clearTimers();
+    this.teardownPeerOnly();
+
+    this.config = {
+      ...this.config,
+      enabled: true,
+      role: 'client',
+      roomCode,
+      deviceName,
+    };
+    saveLiveSyncConfig(this.config, this.storage);
 
     this.status = 'connecting';
     this.lastError = null;
+    this.connectedPeers = [];
+    this.reconnectAttempt = 0;
     this.emit();
 
+    await this.openClientSession(seq);
+  }
+
+  private async openClientSession(seq: number): Promise<void> {
+    if (seq !== this.sessionSeq || !this.config.enabled || this.config.role !== 'client') return;
+
     try {
-      const ws = new WebSocket(connectUrl);
-      this.ws = ws;
+      const [hostPeerId, aesKey] = await Promise.all([
+        deriveHostPeerId(this.config.roomCode),
+        deriveRoomAesKey(this.config.roomCode),
+      ]);
+      if (seq !== this.sessionSeq) return;
+      this.roomAesKey = aesKey;
 
-      ws.addEventListener('open', () => {
-        if (this.ws !== ws) return;
-        this.reconnectAttempt = 0;
-        this.status = 'connected';
-        this.lastError = null;
-        this.emit();
+      this.teardownPeerOnly();
+      const peer = await this.peerFactory();
+      if (seq !== this.sessionSeq) {
+        peer.destroy();
+        return;
+      }
+      this.peer = peer;
 
-        const helloMsg: LiveSyncWireMessage = {
-          type: 'sync:hello',
-          deviceId: this.config.deviceId,
-          deviceName: this.config.deviceName,
-          lastSeq: this.config.lastServerSeq,
-        };
-        ws.send(JSON.stringify(helloMsg));
-      });
+      peer.on('open', () => {
+        if (seq !== this.sessionSeq || this.peer !== peer) return;
+        const conn = peer.connect(hostPeerId, {
+          reliable: true,
+          serialization: 'json',
+        });
+        this.clientConn = conn;
 
-      ws.addEventListener('message', (event) => {
-        if (this.ws !== ws || typeof event.data !== 'string') return;
-        void this.handleServerMessage(event.data);
-      });
-
-      ws.addEventListener('error', () => {
-        if (this.ws !== ws) return;
-        this.lastError = 'Gagal terhubung ke mini server lokal. Pastikan server aktif dan berada di Wi-Fi yang sama.';
-        this.status = 'error';
-        this.emit();
-      });
-
-      ws.addEventListener('close', (event) => {
-        if (this.ws !== ws) return;
-        this.ws = null;
-        this.peerCount = 0;
-        if (event.code === 1008 || event.code === 4001) {
-          this.status = 'error';
-          this.lastError = 'Token pairing ditolak oleh server.';
+        conn.on('open', () => {
+          if (seq !== this.sessionSeq || this.clientConn !== conn) return;
+          this.reconnectAttempt = 0;
+          this.status = 'syncing';
+          this.lastError = null;
           this.emit();
+
+          void this.sendEncrypted(conn, {
+            type: 'sync:hello',
+            deviceId: this.config.deviceId,
+            deviceName: this.config.deviceName,
+          });
+        });
+
+        conn.on('data', (raw) => {
+          if (seq !== this.sessionSeq || this.clientConn !== conn || !this.roomAesKey) return;
+          void this.handleClientMessage(raw, conn, seq);
+        });
+
+        conn.on('close', () => {
+          if (seq !== this.sessionSeq || this.clientConn !== conn) return;
+          this.clientConn = null;
+          this.connectedPeers = [];
+          if (this.config.enabled) {
+            this.status = 'reconnecting';
+            this.lastError = 'Host sedang offline. Akan menyambung otomatis saat Host aktif lagi.';
+            this.emit();
+            this.scheduleReconnect(seq);
+          } else {
+            this.status = 'off';
+            this.emit();
+          }
+        });
+
+        conn.on('error', () => {
+          if (seq !== this.sessionSeq || this.clientConn !== conn) return;
+          this.status = 'reconnecting';
+          this.lastError = 'Koneksi ke Host terganggu. Mencoba menyambung ulang...';
+          this.emit();
+          this.scheduleReconnect(seq);
+        });
+      });
+
+      peer.on('error', (err) => {
+        if (seq !== this.sessionSeq || this.peer !== peer) return;
+        const errType = err?.type ?? '';
+        if (errType === 'peer-unavailable') {
+          this.status = 'reconnecting';
+          this.lastError =
+            'Host dengan kode tersebut belum aktif. Pastikan Host sudah menekan "Jalankan Live Sync".';
+          this.emit();
+          this.scheduleReconnect(seq);
           return;
         }
-        if (this.config.enabled) {
-          this.status = 'disconnected';
-          this.emit();
-          this.scheduleReconnect();
-        } else {
-          this.status = 'disconnected';
-          this.emit();
-        }
+        this.status = 'reconnecting';
+        this.lastError =
+          err?.message || 'Gagal menghubungi Host. Mencoba menyambung ulang secara otomatis...';
+        this.emit();
+        this.scheduleReconnect(seq);
       });
-    } catch {
+    } catch (error) {
+      if (seq !== this.sessionSeq) return;
       this.status = 'error';
-      this.lastError = 'Tidak dapat membuka koneksi WebSocket.';
+      this.lastError =
+        error instanceof Error ? error.message : 'Gagal menyambung ke Host Live Sync.';
       this.emit();
     }
   }
 
-  public disconnect() {
-    this.config = { ...this.config, enabled: false };
-    saveLiveSyncConfig(this.config);
-    this.clearReconnectTimer();
-    this.closeSocketOnly();
-    this.status = 'disconnected';
-    this.peerCount = 0;
-    this.lastError = null;
-    this.emit();
-  }
-
-  private closeSocketOnly() {
-    if (this.ws) {
-      try {
-        this.ws.close(1000, 'client disconnect');
-      } catch {
-        // ignore
-      }
-      this.ws = null;
-    }
-  }
-
-  private clearReconnectTimer() {
-    if (this.reconnectTimer !== null && typeof window !== 'undefined') {
-      window.clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
-  }
-
-  private scheduleReconnect() {
-    if (!this.config.enabled || typeof window === 'undefined') return;
-    this.clearReconnectTimer();
-    const delayMs = Math.min(15_000, 1_500 * Math.pow(2, this.reconnectAttempt));
-    this.reconnectAttempt = Math.min(4, this.reconnectAttempt + 1);
-    this.reconnectTimer = window.setTimeout(() => {
-      if (this.config.enabled) {
-        this.connect();
-      }
-    }, delayMs);
-  }
-
-  private async handleServerMessage(rawText: string) {
-    let msg: LiveSyncWireMessage;
-    try {
-      msg = JSON.parse(rawText) as LiveSyncWireMessage;
-    } catch {
-      return;
-    }
+  private async handleClientMessage(
+    raw: unknown,
+    conn: SyncDataConnectionLike,
+    seq: number
+  ): Promise<void> {
+    if (seq !== this.sessionSeq || !this.roomAesKey) return;
+    const msg = await decryptWireMessage(raw, this.roomAesKey);
+    if (!msg) return;
 
     if (msg.type === 'sync:welcome') {
-      this.peerCount = msg.peerCount;
-      if (msg.snapshot) {
-        this.status = 'syncing';
-        this.emit();
-        this.applyingRemote = true;
-        try {
-          await applyRemoteSnapshotToDb(msg.snapshot, msg.tombstones, db);
-        } finally {
-          this.applyingRemote = false;
-        }
-        this.config.lastSyncedAt = new Date().toISOString();
+      this.applyingRemote = true;
+      try {
+        await applyRemoteSnapshotToDb(msg.snapshot, this.database);
+      } finally {
+        this.applyingRemote = false;
       }
-      this.config.lastServerSeq = msg.seq;
-      saveLiveSyncConfig(this.config);
+
+      const hostEntry: ConnectedPeerInfo = {
+        peerId: conn.peer,
+        deviceId: msg.hostDeviceId,
+        deviceName: msg.hostDeviceName || 'Host Finora',
+        connectedAt: new Date().toISOString(),
+      };
+      this.connectedPeers = [hostEntry, ...msg.peers.filter((p) => p.deviceId !== this.config.deviceId)];
+      this.config.lastSyncedAt = new Date().toISOString();
+      saveLiveSyncConfig(this.config, this.storage);
       this.status = 'connected';
+      this.lastError = null;
       this.emit();
 
-      // Flush any offline local mutations, or push initial snapshot if server is brand new (seq === 0)
+      // Push any queued offline mutations, or push local snapshot so Host gets client's pre-existing records
       if (!isDeltaEmpty(this.outbox)) {
-        this.flushOutbox();
-      } else if (msg.seq === 0) {
+        await this.flushOutbox();
+      } else {
         await this.pushFullSnapshot();
       }
       return;
     }
 
     if (msg.type === 'sync:peers') {
-      this.peerCount = msg.peerCount;
+      const hostOnly = this.connectedPeers.slice(0, 1);
+      this.connectedPeers = [
+        ...hostOnly,
+        ...msg.peers.filter((p) => p.deviceId !== this.config.deviceId),
+      ];
+      this.emit();
+      return;
+    }
+
+    if (msg.type === 'sync:delta') {
+      if (msg.originDeviceId === this.config.deviceId) return;
+      this.status = 'syncing';
+      this.emit();
+      this.applyingRemote = true;
+      try {
+        await applyRemoteDeltaToDb(msg.delta, this.database);
+      } finally {
+        this.applyingRemote = false;
+      }
+      this.config.lastSyncedAt = new Date().toISOString();
+      saveLiveSyncConfig(this.config, this.storage);
+      this.status = 'connected';
+      this.emit();
+      return;
+    }
+
+    if (msg.type === 'sync:snapshot') {
+      if (msg.originDeviceId === this.config.deviceId) return;
+      this.status = 'syncing';
+      this.emit();
+      this.applyingRemote = true;
+      try {
+        await applyRemoteSnapshotToDb(msg.snapshot, this.database);
+      } finally {
+        this.applyingRemote = false;
+      }
+      this.config.lastSyncedAt = new Date().toISOString();
+      saveLiveSyncConfig(this.config, this.storage);
+      this.status = 'connected';
       this.emit();
       return;
     }
 
     if (msg.type === 'sync:ack') {
-      this.config.lastServerSeq = Math.max(this.config.lastServerSeq, msg.seq);
       this.config.lastSyncedAt = new Date().toISOString();
-      saveLiveSyncConfig(this.config);
-      this.status = 'connected';
-      this.emit();
-      return;
-    }
-
-    if (msg.type === 'sync:delta_broadcast') {
-      if (msg.originDeviceId && msg.originDeviceId === this.config.deviceId) return;
-      this.status = 'syncing';
-      this.emit();
-      this.applyingRemote = true;
-      try {
-        await applyRemoteDeltaToDb(msg.delta, db);
-      } finally {
-        this.applyingRemote = false;
-      }
-      this.config.lastServerSeq = Math.max(this.config.lastServerSeq, msg.seq);
-      this.config.lastSyncedAt = new Date().toISOString();
-      saveLiveSyncConfig(this.config);
-      this.status = 'connected';
-      this.emit();
-      return;
-    }
-
-    if (msg.type === 'sync:snapshot_broadcast') {
-      if (msg.originDeviceId && msg.originDeviceId === this.config.deviceId) return;
-      this.status = 'syncing';
-      this.emit();
-      this.applyingRemote = true;
-      try {
-        await applyRemoteSnapshotToDb(msg.snapshot, undefined, db);
-      } finally {
-        this.applyingRemote = false;
-      }
-      this.config.lastServerSeq = Math.max(this.config.lastServerSeq, msg.seq);
-      this.config.lastSyncedAt = new Date().toISOString();
-      saveLiveSyncConfig(this.config);
-      this.status = 'connected';
-      this.emit();
-      return;
-    }
-
-    if (msg.type === 'sync:error') {
-      this.lastError = msg.message;
-      this.status = 'error';
+      saveLiveSyncConfig(this.config, this.storage);
       this.emit();
     }
   }
 
-  public flushOutbox() {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-    if (isDeltaEmpty(this.outbox)) return;
+  private async sendEncrypted(
+    conn: SyncDataConnectionLike,
+    msg: LiveSyncWireMessage
+  ): Promise<boolean> {
+    if (!conn.open || !this.roomAesKey) return false;
+    try {
+      const envelope = await encryptWireMessage(msg, this.roomAesKey);
+      conn.send(envelope);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
-    const deltaToSend = this.outbox;
-    this.outbox = { upserts: {}, deletes: {} };
-    saveOutboxDelta(this.outbox);
-    this.status = 'syncing';
-    this.emit();
+  public async flushOutbox(): Promise<boolean> {
+    if (isDeltaEmpty(this.outbox)) return true;
+
+    const deltaToSend: SyncDeltaPayload = {
+      upserts: { ...this.outbox.upserts },
+      deletes: { ...this.outbox.deletes },
+    };
 
     const msg: LiveSyncWireMessage = {
       type: 'sync:delta',
-      clientMsgId: generateId(),
-      deviceId: this.config.deviceId,
+      msgId: generateId('msg'),
+      originDeviceId: this.config.deviceId,
       sentAt: new Date().toISOString(),
       delta: deltaToSend,
     };
 
-    try {
-      this.ws.send(JSON.stringify(msg));
-    } catch {
-      // Re-queue if send fails
-      this.outbox = mergeDeltaIntoOutbox(deltaToSend, this.outbox);
-      saveOutboxDelta(this.outbox);
-      this.status = 'error';
+    if (this.config.role === 'host') {
+      if (this.hostClients.size === 0) return false;
+      this.outbox = { upserts: {}, deletes: {} };
+      saveOutboxDelta(this.outbox, this.storage);
+      await this.broadcastEncryptedFromHost(msg);
+      this.config.lastSyncedAt = new Date().toISOString();
+      saveLiveSyncConfig(this.config, this.storage);
+      this.emit();
+      return true;
+    }
+
+    if (!this.clientConn || !this.clientConn.open) {
+      return false;
+    }
+
+    const ok = await this.sendEncrypted(this.clientConn, msg);
+    if (ok) {
+      this.outbox = { upserts: {}, deletes: {} };
+      saveOutboxDelta(this.outbox, this.storage);
+      this.config.lastSyncedAt = new Date().toISOString();
+      saveLiveSyncConfig(this.config, this.storage);
       this.emit();
     }
+    return ok;
   }
 
   public async pushFullSnapshot(): Promise<boolean> {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
-    this.status = 'syncing';
-    this.emit();
-
-    const snapshot = await collectFullSnapshotFromDb(db);
+    const snapshot = await collectFullSnapshotFromDb(this.database);
     const msg: LiveSyncWireMessage = {
-      type: 'sync:snapshot_push',
-      clientMsgId: generateId(),
-      deviceId: this.config.deviceId,
+      type: 'sync:snapshot',
+      msgId: generateId('snap'),
+      originDeviceId: this.config.deviceId,
       sentAt: new Date().toISOString(),
       snapshot,
     };
 
-    try {
-      this.ws.send(JSON.stringify(msg));
-      return true;
-    } catch {
-      this.status = 'error';
+    if (this.config.role === 'host') {
+      if (this.hostClients.size === 0) return false;
+      await this.broadcastEncryptedFromHost(msg);
+      this.config.lastSyncedAt = new Date().toISOString();
+      saveLiveSyncConfig(this.config, this.storage);
       this.emit();
+      return true;
+    }
+
+    if (!this.clientConn || !this.clientConn.open) {
       return false;
+    }
+
+    const ok = await this.sendEncrypted(this.clientConn, msg);
+    if (ok) {
+      this.config.lastSyncedAt = new Date().toISOString();
+      saveLiveSyncConfig(this.config, this.storage);
+      this.emit();
+    }
+    return ok;
+  }
+
+  public stop(): void {
+    this.sessionSeq += 1;
+    this.config = { ...this.config, enabled: false };
+    saveLiveSyncConfig(this.config, this.storage);
+    this.clearTimers();
+    this.teardownPeerOnly();
+    this.roomAesKey = null;
+    this.status = 'off';
+    this.connectedPeers = [];
+    this.lastError = null;
+    this.reconnectAttempt = 0;
+    this.emit();
+  }
+
+  private scheduleReconnect(seq: number) {
+    if (seq !== this.sessionSeq || !this.config.enabled) return;
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer);
+    }
+    const delayMs = Math.min(15_000, 2_000 * Math.pow(2, this.reconnectAttempt));
+    this.reconnectAttempt = Math.min(3, this.reconnectAttempt + 1);
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (seq !== this.sessionSeq || !this.config.enabled) return;
+      if (this.config.role === 'host') {
+        void this.openHostSession(seq);
+      } else {
+        void this.openClientSession(seq);
+      }
+    }, delayMs);
+  }
+
+  private clearTimers() {
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.flushTimer !== null) {
+      clearTimeout(this.flushTimer);
+      this.flushTimer = null;
+    }
+  }
+
+  private teardownPeerOnly() {
+    for (const entry of this.hostClients.values()) {
+      try {
+        entry.conn.close();
+      } catch {
+        // ignore
+      }
+    }
+    this.hostClients.clear();
+
+    if (this.clientConn) {
+      try {
+        this.clientConn.close();
+      } catch {
+        // ignore
+      }
+      this.clientConn = null;
+    }
+
+    if (this.peer) {
+      try {
+        this.peer.destroy();
+      } catch {
+        // ignore
+      }
+      this.peer = null;
     }
   }
 }
 
 export const liveSyncManager = new LiveSyncManager();
+
+export function getLiveSyncRoleLabel(role: LiveSyncRole): string {
+  return role === 'host' ? 'Host (Utama)' : 'Client (Tersambung)';
+}

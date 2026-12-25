@@ -27,6 +27,46 @@ export const CHANGELOG_CHANGE_LABELS: Record<ChangelogChangeType, string> = {
 
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: '1.6.1',
+    date: '2026-12-25',
+    title: 'Live Sync 1-Klik Langsung di Browser (Tanpa Terminal) & Perbaikan Modal Mobile',
+    summary:
+      'Mengganti mode terminal menjadi tombol Jalankan & Matikan Live Sync langsung di HP maupun Laptop dengan Kode Sesi / QR 1x scan terenkripsi End-to-End AES-256-GCM, serta memperbaiki posisi seluruh modal di layar mobile.',
+    highlights: [
+      'Tombol Jalankan & Matikan di Browser',
+      'Kode Sesi & QR 1x Scan',
+      'Enkripsi E2E AES-256-GCM',
+      'Auto-Reconnect & Antrean Offline',
+      'Perbaikan Posisi Modal Mobile',
+    ],
+    changes: [
+      {
+        type: 'improved',
+        title: 'Live Sync 1-Klik (Mode Host & Gabung) Tanpa Terminal di HP & Desktop',
+        description:
+          'Kini perangkat apa pun (HP, Tablet, atau Laptop) dapat langsung menekan "Jalankan Live Sync (Jadi Host)" untuk menghasilkan Kode Sesi 8 karakter dan QR 1x scan. Perangkat lain cukup memindai QR sekali untuk langsung tersinkron dua arah secara real-time tanpa git clone atau perintah terminal.',
+      },
+      {
+        type: 'improved',
+        title: 'Enkripsi End-to-End AES-256-GCM & Auto-Reconnect Otomatis',
+        description:
+          'Seluruh payload sinkronisasi dienkripsi langsung di browser dengan AES-256-GCM di atas WebRTC DTLS sementara data keuangan tetap 100% lokal di IndexedDB. Koneksi otomatis menyambung ulang ketika HP bangun dari layar mati atau berpindah jaringan, dan antrean offline menyusul otomatis.',
+      },
+      {
+        type: 'fixed',
+        title: 'Perbaikan Posisi Dialog, AlertDialog, dan Command Palette di Mobile',
+        description:
+          'Menghapus konflik ganda antara properti CSS translate Tailwind v4 dan animasi transform pada keyframe dialog sehingga seluruh modal (Pemindai QR, Konfirmasi Hapus, dan Command Palette) kembali tampil tepat di tengah layar pada semua ukuran perangkat.',
+      },
+      {
+        type: 'improved',
+        title: 'Pembaruan Halaman Publik (Beranda, Fitur, Privasi & Tentang)',
+        description:
+          'Memperbarui dokumentasi publik Finora agar mencakup fitur terbaru: Live Sync 1-Klik terenkripsi E2E, Pindai Struk OCR lokal di browser, serta fitur Hapus Transaksi Saja.',
+      },
+    ],
+  },
+  {
     version: '1.6.0',
     date: '2026-12-25',
     title: 'Live Sync WebSocket Real-Time via Mini Server Lokal (Tanpa Cloud)',

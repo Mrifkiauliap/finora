@@ -1,6 +1,6 @@
 {
   "name": "finora",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": false,
   "license": "MIT",
   "author": "Muhammad Rifki Aulia Pratama",
@@ -20,8 +20,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "sync-server": "node scripts/local-sync-server.mjs"
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
@@ -38,6 +37,7 @@
     "lucide-react": "^0.511.0",
     "next": "^15.3.3",
     "onnxruntime-web": "^1.31.1",
+    "peerjs": "^1.5.5",
     "ppu-paddle-ocr": "^6.12.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
